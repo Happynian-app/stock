@@ -60,11 +60,12 @@ async function checkJoin(btn) {
 }
 /* ---------- 첫 화면 ---------- */
 /** 앱 아이콘 그림. 배경은 그림 한 장이고, 움직이는 부분만 위에 그린다 */
+const SCENE = 'icons/scene.webp?v=art1';   // 앱 버전이 바뀌어도 다시 받지 않는다. 그림을 바꾸면 이 값도 바꾼다
 const scene = () => {
   const line = (d, c, i) => `<path class="${c}" style="--i:${i}" pathLength="1" d="${d}"/>`;
   return `<svg class="scene" viewBox="0 -200 1024 1224" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs><radialGradient id="lamp" gradientUnits="userSpaceOnUse" cx="425" cy="128" r="330"><stop stop-color="#ffcf33" stop-opacity=".9"/><stop offset="1" stop-color="#ffcf33" stop-opacity="0"/></radialGradient><clipPath id="body"><path d="M440 560H620L604 620L562 780H440Z"/></clipPath></defs>
-    <image href="icons/scene.webp?v=${VERSION}" y="-200" width="1024" height="1224"/>
+    <image href="${SCENE}" y="-200" width="1024" height="1224"/>
     <path class="glow" fill="url(#lamp)" d="M292 132Q425 168 558 132L760 200V460H90V200Z"/>
     <g class="eyes"><ellipse cx="480" cy="381" rx="16.5" ry="20"/><ellipse cx="674" cy="397" rx="16.5" ry="20"/></g>
     ${['M172 428L188 465', 'M116 450L164 483', 'M109 515L158 511'].map((d, i) => `<g class="spark" style="--i:${i}"><path d="${d}" stroke="#fff" stroke-width="25"/><path d="${d}" stroke="#f0a400" stroke-width="18"/><path d="${d}" stroke="#ffd60a" stroke-width="13" transform="translate(0 -2)"/></g>`).join('')}
@@ -80,6 +81,18 @@ function drawLanding() {
     <div class="stack"><button class="big" id="go">${join ? '가입 신청하기' : '로그인'}</button>${join ? '<button class="big soft" id="have">이미 가입했어요</button>' : ''}</div></div>`;
   $('#go').onclick = () => join ? drawJoin() : drawLogin();
   if (join) $('#have').onclick = () => drawLogin();
+}
+/** 로그인된 폰에서 앱을 켤 때 1초쯤 덮어 보여 준다. 홈은 그 뒤에서 그대로 열리고, 누르면 바로 넘어간다 */
+function splash() {
+  const skip = sessionStorage.getItem('bc.updated'); sessionStorage.removeItem('bc.updated');   // 새 버전으로 스스로 바뀐 때는 건너뛴다
+  if (skip || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const el = document.createElement('div'), end = () => { el.classList.add('bye'); setTimeout(() => el.remove(), 220); };
+  el.id = 'splash'; el.innerHTML = `${scene()}<b>${esc(shopName())} 재고</b>`; el.onclick = () => el.remove();
+  document.body.append(el);
+  // 그림이 늦게 오면 기다리지 않는다
+  const im = new Image(), late = setTimeout(end, 700); im.onerror = () => { clearTimeout(late); el.remove(); };
+  im.onload = () => { if (!el.isConnected || el.classList.contains('bye')) return; clearTimeout(late); el.classList.add('on'); setTimeout(end, 850); };
+  im.src = SCENE;
 }
 /** 로그인하지 않은 폰에서 먼저 보여 줄 화면 */
 function startOut() { if (store.get('joinKey', null)) drawWait(); else drawLanding(); }

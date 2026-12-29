@@ -433,6 +433,7 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => { if (data && !document.hidden && !queue.length && $('#sheet').hidden) refresh(); }, 45000);
 (function start() {
   if (!token) return startOut();
+  try { splash(); } catch { /* 못 보여 줘도 앱은 연다 */ }
   store.del('join'); store.del('joinKey');
   const saved = store.get('data', null);
   if (!saved) return enter(store.get('name', ''), token);

@@ -245,6 +245,7 @@ async function checkVersion() {
 function swapVersion() {
   if (!newer || queue.length || basket.length || priceEdit.size || ['scan', 'take', 'recv'].includes(screen) || !$('#sheet').hidden || document.activeElement?.tagName === 'INPUT') return false;
   try { if (sessionStorage.getItem(KEEP + 'swap') === newer) return false; sessionStorage.setItem(KEEP + 'swap', newer); } catch { return false; }   // 같은 버전으로 두 번 바꾸지 않는다
+  try { sessionStorage.setItem('bc.updated', '1'); } catch { /* 없어도 된다 */ }
   location.replace(location.pathname + '?v=' + newer);
   return true;
 }
