@@ -60,16 +60,70 @@ function drawHq() {
   const top = me().top, sum = f => hq.stores.reduce((n, s) => n + s[f], 0);
   const row = s => `<button class="row" data-v="${esc(s.slug)}"><span class="l"><b>${esc(s.name)}${s.home ? ' <i>우리 매장</i>' : ''}</b><em>${s.counted ? `품절 ${s.out} · 부족 ${s.low}` : '아직 재고를 안 셌어요'}${s.todo ? ` · <u>확인할 것 ${s.todo}건</u>` : ''}${s.late ? `<br>지난 주 입금 전 ${won(s.late)}` : ''}</em></span><strong>${won(s.due)}</strong></button>`;
   const part = (g, l) => `<div class="sec gh"><span>${esc(g ? g.name : hq.groups.length ? '묶음 없음' : '모든 매장')}${g ? `<em>${g.names.length ? `관리자 ${esc(g.names.join(', '))}` : '관리자 없음'}</em>` : ''}</span>${g && top ? `<button class="link" data-g="${g.id}">묶음 설정</button>` : ''}</div>
-    ${l.length ? `<div class="list">${l.map(row).join('')}</div>` : '<p class="sub">아직 매장이 없어요.</p>'}`;
+    ${l.length || g?.asks.length ? `<div class="list">${l.map(row).join('')}${g ? g.asks.map(a => `<button class="row" data-wait="${esc(a.slug)}" data-g2="${g.id}"><span class="l"><b>${esc(a.name)}</b><em>${md(a.day)}에 요청했어요</em></span><i class="tag ${a.state === '거절' ? 'red' : 'amber'}">${a.state === '거절' ? '거절함' : '승인 기다리는 중'}</i></button>`).join('') : ''}</div>` : '<p class="sub">아직 매장이 없어요.</p>'}
+    ${g && !top ? `<button class="big tint" data-ask="${g.id}" style="margin-top:12px">매장에 묶음 요청 보내기</button>` : ''}`;
   const rest = hq.stores.filter(s => !hq.groups.some(g => g.id === s.grp));
   $('#app').insertAdjacentHTML('beforeend', `<div class="hero"><p class="sub">매장 ${hq.stores.length}곳, 이번 주 받을 금액</p><p class="num">${won(sum('due'))}</p>${sum('late') ? `<p class="sub">지난 주 입금 전 ${won(sum('late'))}</p>` : ''}</div>
     ${hq.groups.map(g => part(g, hq.stores.filter(s => s.grp === g.id))).join('')}${rest.length ? part(null, rest) : ''}
     ${top ? '<div class="stack" style="margin-top:28px"><button class="big soft" id="addS">매장 추가</button><button class="big soft" id="addG">묶음 만들기</button><button class="big soft" id="tops">최고 관리자</button></div>' : '<p class="fine">다른 매장은 보기만 할 수 있어요.</p>'}`);
+  $$('[data-ask]').forEach(b => b.onclick = () => askJoin(+b.dataset.ask));
+  $$('[data-wait]').forEach(b => b.onclick = () => showAsk(+b.dataset.g2, b.dataset.wait));
   $$('[data-v]').forEach(b => b.onclick = () => { b.disabled = true; enterStore(b.dataset.v).finally(() => { b.disabled = false; }); });
   $$('[data-g]').forEach(b => b.onclick = () => showGroup(+b.dataset.g));
   if (!top) return;
   $('#addS').onclick = askStore; $('#tops').onclick = showTops;
   $('#addG').onclick = () => askName('묶음 만들기', '예: 서울, 김대표님 매장', '', async (name, b) => { const r = await hqAct({ action: 'hqGrpAdd', name }, b); if (r.ok) showGroup(r.grp); });
+}
+/** 묶음 관리자: 요청 보낼 매장을 고른다. 그 매장 관리자가 승인해야 볼 수 있다 */
+function askJoin(id) {
+  const g = hq.groups.find(x => x.id === id), wait = g.asks.filter(a => a.state === '대기').map(a => a.slug), l = hq.free.filter(s => !wait.includes(s.slug));
+  let on = [];
+  openSheet(`<h2>어느 매장에 요청할까요?</h2><p class="sub">그 매장 관리자가 승인하면 ${esc(g.name)} 묶음에 들어와요. 이미 묶음에 있는 매장은 나오지 않아요.</p>
+    ${l.length ? `<div class="chips">${l.map(s => `<button class="chip" data-s="${esc(s.slug)}" aria-pressed="false">${esc(s.name)}</button>`).join('')}</div>` : '<p class="sub">요청할 수 있는 매장이 없어요.</p>'}
+    <div class="stack" style="margin-top:20px">${l.length ? '<button class="big" id="ok" disabled>요청 보내기</button>' : ''}<button class="big soft" id="x">닫기</button></div>`);
+  $('#x').onclick = closeSheet;
+  $$('#sheet [data-s]').forEach(b => b.onclick = () => {
+    const s = b.dataset.s, had = on.includes(s);
+    on = had ? on.filter(x => x !== s) : [...on, s];
+    b.setAttribute('aria-pressed', !had); $('#ok').disabled = !on.length; $('#ok').textContent = on.length ? `${on.length}곳에 요청 보내기` : '요청 보내기';
+  });
+  if (l.length) $('#ok').onclick = async e => {
+    const picked = on; let n = 0, j = 0;
+    for (const s of picked) { const r = await hqAct({ action: 'grpAsk', grp: id, shop: s }, e.target); if (!r.ok) break; n++; if (r.joined) j++; }
+    if (!n) return;
+    closeSheet(); if (n === picked.length) toast(n === j ? '묶음에 넣었어요' : `${n - j}곳에 요청을 보냈어요`);
+  };
+}
+function showAsk(id, slug) {
+  const g = hq.groups.find(x => x.id === id), a = g?.asks.find(x => x.slug === slug); if (!a) return closeSheet();
+  const no = a.state === '거절', top = me().top;
+  openSheet(`<h2>${esc(a.name)}</h2><p class="sub">${no ? '매장 관리자가 거절했어요. 이야기를 나눈 뒤 다시 요청해 주세요.' : '매장 관리자의 <b>관리 → 확인할 것</b>에 요청이 떠 있어요. 앱 알림은 가지 않으니 직접 알려 주세요.'}</p>
+    <div class="stack">${top ? '' : `${no ? '<button class="big" id="re">다시 요청하기</button>' : ''}<button class="big warn" id="del">${no ? '목록에서 지우기' : '요청 취소하기'}</button>`}<button class="big soft" id="x">닫기</button></div>`);
+  $('#x').onclick = closeSheet;
+  const run = async (action, b, m) => { const r = await hqAct({ action, grp: id, shop: slug }, b, m); if (r.ok) closeSheet(); };
+  if ($('#re')) $('#re').onclick = e => run('grpAsk', e.target, '다시 요청했어요');
+  if ($('#del')) $('#del').onclick = e => run('grpAskCancel', e.target, no ? '지웠어요' : '요청을 취소했어요');
+}
+
+/* ---------- 받은 요청 (매장 관리자) ---------- */
+const askCard = a => `<div class="card"><b>${esc(a.name)} 묶음에서 요청이 왔어요</b><p class="sub">${md(a.day)} ${esc(a.store)} ${esc(a.by)}님<br>승인하면 이 묶음의 관리자가 우리 매장의 재고, 입고가, 직원 이름, 꺼낸 기록, 정산 금액을 볼 수 있어요. 고치지는 못하고, 나중에 묶음에서 나갈 수 있어요.${data.group ? `<br><b>지금은 ${esc(data.group.name)} 묶음에 있어요. 먼저 나가야 승인할 수 있어요.</b>` : ''}</p>
+  <div class="two"><button class="big soft" data-gn="${a.grp}">거절</button><button class="big" data-gy="${a.grp}" ${data.group ? 'disabled' : ''}>승인</button></div></div>`;
+function bindAsks() {
+  const say = async (grp, yes, b) => {
+    const r = await act({ action: 'grpAnswer', grp, yes }, b);
+    if (r.error === 'NOT_FOUND') await load().catch(() => {});
+    if (r.ok || r.error === 'NOT_FOUND') render();
+    if (r.ok) toast(yes ? '승인했어요. 관리에서 언제든 나갈 수 있어요' : '거절했어요');
+  };
+  $$('[data-gy]').forEach(b => b.onclick = () => say(+b.dataset.gy, true, b));
+  $$('[data-gn]').forEach(b => b.onclick = () => say(+b.dataset.gn, false, b));
+}
+function showMyGroup() {
+  const g = data.group; if (!g) return closeSheet();
+  openSheet(`<h2>${esc(g.name)} 묶음</h2><p class="sub">${g.names.length ? `${esc(g.names.join(', '))}님이` : '묶음 관리자가 정해지면'} ${esc(shopName())}의 재고, 입고가, 꺼낸 기록, 정산을 볼 수 있어요. 고치지는 못해요.</p>
+    <div class="stack">${view ? '' : '<button class="big warn" id="out">묶음에서 나가기</button>'}<button class="big soft" id="x">닫기</button></div>`);
+  $('#x').onclick = closeSheet;
+  if ($('#out')) $('#out').onclick = e => sure(e.target, '정말 나갈까요? 묶음 관리자가 더 못 봐요', async () => { const r = await act({ action: 'grpLeave', grp: g.id }, e.target); if (r.ok) { closeSheet(); render(); toast('묶음에서 나왔어요'); } });
 }
 function askName(title, hint, now, fn) {
   openSheet(`<h2>${esc(title)}</h2><form style="margin-top:14px"><label class="f">이름 (${esc(hint)})<input id="nm" maxlength="20" autocomplete="off" value="${esc(now)}"></label><p class="err" role="alert"></p><div class="stack"><button class="big">저장하기</button><button type="button" class="big soft" id="x">닫기</button></div></form>`);
