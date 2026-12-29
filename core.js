@@ -2,10 +2,11 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KEEP = window.KEEP || 'bc.', HOME = window.DEFAULT_SHOP || 'flagship';
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('bc.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('bc.' + k, JSON.stringify(v)); } catch { /* 저장 공간이 막힌 브라우저 */ } },
-  del(k) { try { localStorage.removeItem('bc.' + k); } catch { /* 위와 같음 */ } }
+  get(k, d) { try { const v = localStorage.getItem(KEEP + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(KEEP + k, JSON.stringify(v)); } catch { /* 저장 공간이 막힌 브라우저 */ } },
+  del(k) { try { localStorage.removeItem(KEEP + k); } catch { /* 위와 같음 */ } }
 };
 const newId = () => Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
 const won = n => `${Math.round(n).toLocaleString('ko-KR')}원`;
@@ -14,9 +15,15 @@ const addDays = (d, n) => { const [y, m, x] = d.split('-').map(Number); return n
 const weekName = w => w === data.week ? '이번 주' : w === addDays(data.week, -7) ? '지난주' : `${md(w)} 주`;
 const weekSpan = w => `${md(w)} ~ ${md(addDays(w, 6))}`;
 
+/* 어느 매장 앱인지. 링크의 ?shop= 으로 정하고 폰에 기억한다 */
+const SERVER = !!window.API_KEY;   // true: 서버 DB, false: 구글 시트
+const urlShop = new URLSearchParams(location.search).get('shop');
+if (/^[a-z0-9-]{2,30}$/.test(urlShop || '')) store.set('shop', urlShop);
+const shop = () => store.get('shop', HOME);
+const shopName = () => data?.store || store.get('shopName', shop() === 'flagship' ? '플래그십' : '매장');
 let token = store.get('token', '');
 let data = null, products = [];
-let queue = store.get('queue', []);     // 아직 시트에 저장되지 않은 것
+let queue = store.get('queue', []);     // 아직 서버에 저장되지 않은 것
 let issues = store.get('issues', []);   // 저장이 거절돼 사람이 봐야 하는 것
 let screen = 'login', line = null, offline = false, seq = 0;
 const me = () => data.me;
@@ -26,29 +33,36 @@ const MSG = {
   WRONG: '이름이나 비밀번호가 맞지 않아요.', LOCKED: '여러 번 틀려서 잠겼어요. 1시간 뒤에 다시 하거나 관리자에게 초기화를 부탁해 주세요.',
   WEAK: '더 어려운 숫자로 정해 주세요. 같은 숫자나 이어지는 숫자는 쓸 수 없어요.',
   LOGIN: '다시 로그인해 주세요.', ADMIN: '관리자만 할 수 있어요.', BUSY: '잠시 후 다시 해 주세요.', SERVER: '저장하지 못했어요. 잠시 후 다시 해 주세요.',
-  HAS_PACK: '이 제품에는 상자 바코드가 이미 있어요.', NO_PRODUCT: '시트에서 제품을 찾을 수 없어요.', NOT_FOUND: '기록을 찾을 수 없어요.',
+  HAS_PACK: '이 제품에는 상자 바코드가 이미 있어요.', NO_PRODUCT: '제품을 찾을 수 없어요.', NOT_FOUND: '기록을 찾을 수 없어요.',
   BAD_INPUT: '입력한 내용이 올바르지 않아요.', TOO_LATE: '이미 확정됐어요. 고치려면 관리자에게 말해 주세요.', PAID: '입금 확인이 끝난 주예요. 고치려면 관리자가 입금 확인을 먼저 풀어야 해요.',
-  WEEK_OPEN: '이번 주는 일요일이 지나야 확인할 수 있어요.', CHANGED: '그 사이 금액이 바뀌었어요. 다시 확인해 주세요.', NO_PRICE: '가격이 없는 제품이 있어요. 시트에 가격을 먼저 넣어 주세요.',
+  WEEK_OPEN: '이번 주는 일요일이 지나야 확인할 수 있어요.', CHANGED: '그 사이 금액이 바뀌었어요. 다시 확인해 주세요.', NO_PRICE: '가격이 없는 제품이 있어요. 가격을 먼저 넣어 주세요.',
   SAME_NAME: '같은 이름이 이미 있어요. 구분되게 적어 주세요.', LAST_ADMIN: '관리자가 한 명은 있어야 해요.', SELF: '본인은 뺄 수 없어요.',
+  NO_STORE: '매장 코드가 맞지 않아요. 관리자에게 받은 링크로 다시 열어 주세요.', NO_ORDER_SHEET: '이 매장은 주문표가 연결돼 있지 않아요. 직접 넣기를 써 주세요.',
   NO_SHEET: '주문표 시트를 열지 못했어요. 시트가 지워졌거나 권한이 바뀌었는지 확인해 주세요.'
 };
 async function call(body) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 40000);
   try {
-    // text/plain 이라야 Apps Script가 사전 요청 없이 받는다
-    const r = await fetch(window.API_URL, { method: 'POST', body: JSON.stringify({ token, ...body }), signal: c.signal });
+    if (SERVER && body.action !== 'orderSheet') {
+      const r = await fetch(window.API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: window.API_KEY }, body: JSON.stringify({ q: { token, shop: shop(), ...body } }), signal: c.signal });
+      return r.ok ? await r.json() : { ok: false, error: 'SERVER' };
+    }
+    if (SERVER && !window.SHEET_URL) return { ok: false, error: 'NO_ORDER_SHEET' };
+    // 주문표는 구글 시트에 있어 Apps Script가 읽는다. text/plain 이라야 사전 요청 없이 받는다
+    const r = await fetch(SERVER ? window.SHEET_URL : window.API_URL, { method: 'POST', body: JSON.stringify({ token, ...body }), signal: c.signal });
     return await r.json();
   } finally { clearTimeout(t); }
 }
 function setData(r) { data = r; products = r.products; }
 async function load() {
-  const at = seq, r = await call({ action: 'boot' });
+  const at = seq, r = await call({ action: 'boot', ...(SERVER && data?.tag && { have: data.tag }) });
   if (!r.ok) { if (r.error === 'LOGIN') signOut(MSG.LOGIN); return r; }
   offline = false;
+  if (r.same) return r;   // 바뀐 것이 없다
   // 받는 사이에 새로 찍은 것이 있거나 보내는 중이면 화면 쪽이 더 최신이다
   if (!data || (at === seq && !queue.length)) {
     const fresh = !data;
-    setData(r); store.set('data', r);
+    setData(r); store.set('data', r); store.set('shopName', r.store);
     if (fresh) queue.forEach(applyLocal);
   }
   return r;
@@ -104,6 +118,7 @@ function setState(o, state) {
   if (was && !billed(o) && data.bills.some(b => b.week === o.week && b.staff === o.user)) bill(o.week, o.user, o.userName, -(o.price ?? p?.price ?? 0) * o.n);
 }
 function applyLocal(j) {
+  data.tag = '';   // 화면에서 먼저 바꿨으니 다음에는 전체를 다시 받는다
   const p = products.find(x => x.code === j.code);
   if (j.action === 'take') {
     const shop = j.user === 'STORE', u = shop ? { name: '매장' } : data.staff.find(s => s.id === j.user) || { name: '' };
@@ -126,7 +141,7 @@ function applyLocal(j) {
     p.absent = false;
     p.count = j.mode === 'set' ? j.count : (p.count || 0) + j.count;
   }
-  if (j.action === 'absent') products.forEach(x => { if (j.codes.includes(x.code) && !(j.on && x.units.length)) x.absent = j.on; });
+  if (j.action === 'absent') products.forEach(x => { if (j.codes.includes(x.code) && !(j.on && (SERVER ? x.count !== null : x.units.length))) x.absent = j.on; });
   if (j.action === 'link' && p && !findBarcode(j.barcode)) { p.units.push(j.barcode); p.absent = false; }
   if (j.action === 'unlink' && p) Object.assign(p, { units: [], pack: '', packQty: 0, count: null });
   if (j.action === 'add' && !p) products.push({ code: j.code, kind: j.kind, brand: j.brand, line: j.line, name: j.name, vol: '', price: null, base: 0, first: true, absent: false, units: [], pack: '', packQty: 0, count: null });
@@ -138,7 +153,7 @@ const label = p => (['산화제', '판매품'].includes(p.kind) && p.brand && !p
 const dup = p => products.some(q => q !== p && lineKey(q) === lineKey(p) && label(q) === label(p));
 const full = p => label(p) + (p.vol && dup(p) ? ` (${p.vol})` : '');
 const isDone = p => p.units.length > 0 && p.count !== null;   // 바코드만 모인 제품은 아직 세야 한다
-const want = p => p.first && (!p.absent || p.units.length > 0);   // 지금 등록할 제품
+const want = p => p.first && (!p.absent || (SERVER ? p.count !== null : p.units.length > 0));   // 지금 등록할 제품
 function lines() {
   const m = new Map();
   products.forEach(p => {
@@ -218,7 +233,7 @@ async function checkVersion() {
 /** 하던 일이 없을 때만 바꾼다. 바꿨으면 true */
 function swapVersion() {
   if (!newer || queue.length || basket.length || ['scan', 'take', 'recv'].includes(screen) || !$('#sheet').hidden || document.activeElement?.tagName === 'INPUT') return false;
-  try { if (sessionStorage.getItem('bc.swap') === newer) return false; sessionStorage.setItem('bc.swap', newer); } catch { return false; }   // 같은 버전으로 두 번 바꾸지 않는다
+  try { if (sessionStorage.getItem(KEEP + 'swap') === newer) return false; sessionStorage.setItem(KEEP + 'swap', newer); } catch { return false; }   // 같은 버전으로 두 번 바꾸지 않는다
   location.replace(location.pathname + '?v=' + newer);
   return true;
 }
