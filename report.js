@@ -7,6 +7,24 @@ const monthName = m => `${m.slice(0, 4) === data.today.slice(0, 4) ? '' : m.slic
 const money = l => l.reduce((s, o) => s + (o.price ?? 0) * o.n, 0);
 const pieces = l => l.reduce((s, o) => s + o.n, 0);
 const blank = l => pieces(l.filter(o => o.price === null));
+const goodsOf = outs => [...new Set(outs.map(o => o.code))].map(code => { const l = outs.filter(o => o.code === code); return { code, l, n: pieces(l), sum: money(l) }; }).sort((a, b) => b.n - a.n || b.sum - a.sum);
+/* 종류별 금액. 여기에 없는 종류는 모두 그 외로 센다 */
+const SORTS = [['염색약', '염모제, 조정색, 탈색제', ['염모제', '조정색', '탈색제']], ['펌제', '', ['펌제']], ['그 외', '산화제, 케어, 판매품', null]];
+const sortOf = o => { const k = products.find(p => p.code === o.code)?.kind; return (SORTS.find(s => s[2]?.includes(k)) || SORTS[2])[0]; };
+function sortBox(outs) {
+  const all = money(outs);
+  return `<p class="sec">종류별</p><div class="list">${SORTS.map(([t, d]) => {
+    const l = outs.filter(o => sortOf(o) === t), v = money(l), none = blank(l);
+    return `<button class="row" data-t="${t}"><span class="l"><b>${t}${all ? ` <i>${Math.round(v / all * 100)}%</i>` : ''}</b><em>${d ? d + ' · ' : ''}${pieces(l)}개${none ? ` <u>가격 없는 ${none}개 빠짐</u>` : ''}</em></span><strong>${won(v)}</strong></button>`;
+  }).join('')}</div>`;
+}
+function bindSorts(r) {
+  $$('[data-t]').forEach(b => b.onclick = () => {
+    const t = b.dataset.t, l = r.outs.filter(o => sortOf(o) === t);
+    openSheet(`<h2>${t} ${won(money(l))}</h2><p class="sub">${monthName(r.month)}에 ${pieces(l)}개, 개수가 많은 순서예요.</p>${goodsOf(l).map(goodRow).join('') || '<p class="sub">기록이 없어요.</p>'}<button class="big soft" id="x" style="margin-top:16px">닫기</button>`);
+    $('#x').onclick = closeSheet;
+  });
+}
 async function loadReport() {
   const m = repMonth, k = repKey(m), r = await call(screen === 'myrep' ? { action: 'myReport', month: m } : { action: 'report', month: m, ...(view && { view }) });
   if (k !== repKey(repMonth)) return;   // 받는 사이에 달이나 매장을 바꿨다
@@ -30,14 +48,16 @@ function drawReport() {
 /** 본인 한 달 사용액. 다른 사람과 매장 금액은 서버가 보내지 않는다 */
 function paintMine(r) {
   const of = k => r.outs.filter(o => o.kind === k), last = monthName(addMonth(r.month, -1)), none = blank(r.outs);
-  const goods = [...new Set(r.outs.map(o => o.code))].map(code => { const l = r.outs.filter(o => o.code === code); return { code, l, n: pieces(l), sum: money(l) }; }).sort((a, b) => b.n - a.n || b.sum - a.sum);
+  const goods = goodsOf(r.outs);
   const line = (k, h, d) => `<div class="row" data-m="${k}"><span class="l"><b>${h}</b><em>${pieces(of(k))}개 · ${d}</em></span><strong>${won(money(of(k)))}</strong></div>`;
   const day = o => `<div class="row"><span class="l"><b>${esc(nameOf(o.code))} <i>${o.n}개</i></b><em>${md(o.day)}${o.kind === '주문분' ? ' · 미리 주문한 제품' : ''}${o.taker ? ` · ${esc(o.taker)}님이 대신 꺼냄` : ''}</em></span><strong>${o.price === null ? '가격 없음' : won(o.price * o.n)}</strong></div>`;
   $('#rep').innerHTML = `<div class="hero"><p class="sub">내가 쓴 약제 금액</p><p class="num">${won(money(r.outs))}</p><p class="sub">${r.prev ? `${last} 전체 ${won(r.prev)}` : `${last} 기록 없음`}${none ? `<br><span class="amber">가격 없는 제품 ${none}개는 빠져 있어요</span>` : ''}</p></div>
     <p class="sec">나눠 보기</p><div class="list">${line('구매', '매장에서 산 제품', '매장에 입금하는 금액')}${line('주문분', '미리 주문한 제품', '내 정산에는 0원')}</div>
+    ${sortBox(r.outs)}
     <p class="sec">많이 쓴 제품</p>${goods.length ? `<div class="list">${goods.slice(0, 5).map(goodRow).join('')}</div>${goods.length > 5 ? `<button class="big soft" id="more" style="margin-top:10px">${goods.length}개 모두 보기</button>` : ''}` : '<p class="sub">꺼낸 제품이 없어요.</p>'}
     ${r.outs.length ? `<p class="sec">꺼낸 기록</p><div class="list">${[...r.outs].reverse().map(day).join('')}</div>` : ''}
     <p class="fine">1일부터 말일까지 꺼낸 날 기준이에요. 입금은 주마다 하니 입금할 금액은 내 정산에서 확인해 주세요. 취소한 것과 “아니에요”라고 답한 것은 빠져요.</p>`;
+  bindSorts(r);
   if ($('#more')) $('#more').onclick = () => { openSheet(`<h2>많이 쓴 제품</h2><p class="sub">${monthName(r.month)} 개수가 많은 순서예요.</p>${goods.map(goodRow).join('')}<button class="big soft" id="x" style="margin-top:16px">닫기</button>`); $('#x').onclick = closeSheet; };
 }
 function paintReport(r) {
@@ -46,13 +66,14 @@ function paintReport(r) {
   const jobOf = id => r.jobs[id] || '', people = [...new Set(r.outs.filter(o => o.user !== 'STORE').map(o => o.user))].map(id => { const l = r.outs.filter(o => o.user === id); return { id, name: l[l.length - 1].name, job: jobOf(id), l, sum: money(l) }; }).sort((a, b) => b.sum - a.sum);
   if (!people.some(p => p.job === repJob)) repJob = '';
   const shown = people.filter(p => !repJob || p.job === repJob), jobs = ['디자이너', '파트너'].filter(j => people.some(p => p.job === j));
-  const goods = [...new Set(r.outs.map(o => o.code))].map(code => { const l = r.outs.filter(o => o.code === code); return { code, l, n: pieces(l), sum: money(l) }; }).sort((a, b) => b.n - a.n || b.sum - a.sum);
+  const goods = goodsOf(r.outs);
   const idleSum = money(r.idle), miss = n => n ? ` <u>가격 없는 ${n}개 빠짐</u>` : '';
   $('#rep').innerHTML = `<div class="hero"><p class="sub">꺼낸 약제 금액</p><p class="num">${won(all)}</p><p class="sub">${prev ? `${last} 전체 ${won(prev)}` : `${last} 기록 없음`}${none ? `<br><span class="amber">가격 없는 제품 ${none}개는 빠져 있어요</span>` : ''}</p></div>
     <p class="sec">어디에 썼는지</p><div class="list">
       ${line('쌤 구매', '쌤이 매장에 입금하는 금액', won(money(of('구매'))), '구매')}
       ${line('미리 주문한 제품', '따로 주문해 앱에서는 0원', won(money(of('주문분'))), '주문분')}
       ${line('매장 사용', '교육과 매장 시술, 매장이 내는 비용', won(money(of('매장'))), '매장')}</div>
+    ${sortBox(r.outs)}
     <p class="sec">새로 들어온 약</p><div class="list">${line('택배로 들어온 금액', `${r.recv.n}개${r.recvPrev ? ` · ${last} ${won(r.recvPrev)}` : ''}${miss(r.recv.noPrice)}`, won(r.recv.sum))}</div>
     <p class="sec">사람별</p>${jobs.length ? `<div class="seg ${jobs.length > 1 ? 'three' : ''}">${['', ...jobs].map(j => `<button data-j="${j}" aria-pressed="${j === repJob}">${j || '전체'}</button>`).join('')}</div><p class="sub" style="margin:0 4px 10px">${repJob || '모두'} ${shown.length}명, ${won(shown.reduce((s, p) => s + p.sum, 0))}</p>` : ''}
     ${shown.length ? `<div class="list">${shown.map(p => `<button class="row" data-u="${esc(p.id)}"><span class="l"><b>${esc(p.name)}${p.job ? ` <i>${p.job}</i>` : ''}</b><em>${pieces(p.l)}개${r.prev[p.id] ? ` · ${last} ${won(r.prev[p.id])}` : ''}${miss(blank(p.l))}</em></span><strong>${won(p.sum)}</strong></button>`).join('')}</div>` : '<p class="sub">꺼낸 사람이 없어요.</p>'}
@@ -71,6 +92,7 @@ function paintReport(r) {
   });
   $$('[data-u]').forEach(b => b.onclick = () => { const p = people.find(x => x.id === b.dataset.u); list(`${esc(p.name)}님 ${won(p.sum)}`, `${monthName(r.month)}에 ${pieces(p.l)}개 꺼냈어요.`, [...p.l].reverse().map(outLine(false)).join('')); });
   $$('[data-j]').forEach(b => b.onclick = () => { repJob = b.dataset.j; const y = scrollY; render(); scrollTo(0, y); });
+  bindSorts(r);
   if ($('#more')) $('#more').onclick = () => list('많이 쓴 제품', `${monthName(r.month)} 개수가 많은 순서예요.`, goods.map(goodRow).join(''));
 }
 const goodRow = (g, i) => `<div class="row"><span class="l"><b>${i + 1}. ${esc(nameOf(g.code))}</b><em>${g.l.every(o => o.price === null) ? '가격 없음' : won(g.sum)}</em></span><strong>${g.n}개</strong></div>`;
