@@ -125,7 +125,7 @@ function drawHome() {
   warmScan();
   $('#out').onclick = () => {
     if (queue.length) return toast('아직 저장 중인 것이 있어요. 잠시 후 다시 해 주세요');
-    call({ action: 'logout' }).catch(() => {}); signOut();
+    call({ action: 'logout' }).catch(() => {}); signOut(); drawLanding();
   };
   $$('[data-mine]').forEach(x => x.onclick = () => { screen = 'mine'; render(); scrollTo(0, 0); });
   $$('[data-issue]').forEach(x => x.onclick = () => { issues.splice(+x.dataset.issue, 1); store.set('issues', issues); render(); });
