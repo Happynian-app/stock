@@ -58,8 +58,31 @@ async function checkJoin(btn) {
   if (r.state === '거절') { clearInterval(waitT); store.del('joinKey'); $('#app h1').textContent = '승인되지 않았어요'; $('#app .sub').textContent = '이름을 잘못 적었을 수 있어요. 매장 관리자에게 물어보고 다시 신청해 주세요.'; $('#see').hidden = true; return; }
   if (btn) toast(r.ok ? '아직 승인 전이에요' : MSG[r.error] || '연결하지 못했어요');
 }
+/* ---------- 첫 화면 ---------- */
+/** 앱 아이콘 그림. 배경은 그림 한 장이고, 움직이는 부분만 위에 그린다 */
+const scene = () => {
+  const line = (d, c, i) => `<path class="${c}" style="--i:${i}" pathLength="1" d="${d}"/>`;
+  return `<svg class="scene" viewBox="0 -200 1024 1224" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs><radialGradient id="lamp" gradientUnits="userSpaceOnUse" cx="425" cy="128" r="330"><stop stop-color="#ffcf33" stop-opacity=".9"/><stop offset="1" stop-color="#ffcf33" stop-opacity="0"/></radialGradient><clipPath id="body"><path d="M440 560H620L604 620L562 780H440Z"/></clipPath></defs>
+    <image href="icons/scene.webp?v=${VERSION}" y="-200" width="1024" height="1224"/>
+    <path class="glow" fill="url(#lamp)" d="M292 132Q425 168 558 132L760 200V460H90V200Z"/>
+    <g class="eyes"><ellipse cx="480" cy="381" rx="16.5" ry="20"/><ellipse cx="674" cy="397" rx="16.5" ry="20"/></g>
+    ${['M172 428L188 465', 'M116 450L164 483', 'M109 515L158 511'].map((d, i) => `<g class="spark" style="--i:${i}"><path d="${d}" stroke="#fff" stroke-width="25"/><path d="${d}" stroke="#f0a400" stroke-width="18"/><path d="${d}" stroke="#ffd60a" stroke-width="13" transform="translate(0 -2)"/></g>`).join('')}
+    <g clip-path="url(#body)"><path class="heart" fill="#fe0000" d="M545 744C520 722 501 706 501 686C501 668 513 661 524 661C536 661 546 669 550 680C556 669 567 661 578 661C592 661 600 672 598 687C595 706 570 722 545 744Z"/></g>
+    ${['M639 655L651 671L680 647', 'M627 702L638 721L666 695', 'M613 751L624 769L654 744'].map((d, i) => line(d, 'tick', i)).join('')}
+    <path class="beam" d="M208 663L291 666L225 734L134 732Z"/><ellipse class="lens" cx="250" cy="651" rx="40" ry="11"/>
+    <path class="laser" d="M104 744L241 749"/></svg>`;
+};
+function drawLanding() {
+  const join = store.get('join', '');
+  screen = 'landing'; $('#app').className = 'landing'; $('#tabs').hidden = true;
+  $('#app').innerHTML = `${scene()}<div class="hello"><h1>${esc(shopName())} 재고</h1><p class="sub">찍으면 끝나는 재고 관리</p>
+    <div class="stack"><button class="big" id="go">${join ? '가입 신청하기' : '로그인'}</button>${join ? '<button class="big soft" id="have">이미 가입했어요</button>' : ''}</div></div>`;
+  $('#go').onclick = () => join ? drawJoin() : drawLogin();
+  if (join) $('#have').onclick = () => drawLogin();
+}
 /** 로그인하지 않은 폰에서 먼저 보여 줄 화면 */
-function startOut() { if (store.get('joinKey', null)) drawWait(); else if (store.get('join', '')) drawJoin(); else drawLogin(); }
+function startOut() { if (store.get('joinKey', null)) drawWait(); else drawLanding(); }
 
 /* ---------- 매장 관리자 ---------- */
 const joins = () => data.joins || [];
