@@ -57,9 +57,10 @@ const pw = (name, label, auto) => `<label class="f">${label}<input name="${name}
 function drawLogin(err = '') {
   screen = 'login';
   $('#app').className = '';
-  $('#app').innerHTML = `<form class="login"><h1>${esc(shopName())} 재고</h1><p class="sub">처음이면 관리자가 알려준 6자리 코드를 넣어 주세요.</p>
+  $('#app').innerHTML = `<form class="login"><h1>${esc(shopName())} 재고</h1><p class="sub">이름과 비밀번호를 넣어 주세요. 관리자에게 6자리 코드를 받았으면 그 코드를 넣어 주세요.</p>
     <label class="f">이름<input name="who" autocomplete="username" maxlength="20" required value="${esc(store.get('name', ''))}"></label>
-    ${pw('pass', '비밀번호 또는 첫 로그인 코드', 'current-password')}<p class="err" role="alert">${esc(err)}</p><button class="big">로그인</button></form>`;
+    ${pw('pass', '비밀번호 또는 첫 로그인 코드', 'current-password')}<p class="err" role="alert">${esc(err)}</p><div class="stack"><button class="big">로그인</button>${store.get('join', '') ? '<button type="button" class="big soft" id="tojoin">처음이에요, 가입 신청하기</button>' : ''}</div></form>`;
+  if ($('#tojoin')) $('#tojoin').onclick = drawJoin;
   $('form').onsubmit = async e => {
     e.preventDefault();
     const name = e.target.who.value.trim(), pass = e.target.pass.value.trim(), b = $('.big');
@@ -90,6 +91,7 @@ async function enter(name, t) {
   const old = store.get('owner', '');
   if (old && old !== t.split('.')[0]) { queue = []; issues = []; store.set('queue', []); store.set('issues', []); }   // 다른 사람이 남긴 기록을 내 이름으로 보내지 않는다
   if (old && old !== t.split('.')[0]) { recv = null; saveRecv(); }
+  store.del('join'); store.del('joinKey');
   store.set('owner', t.split('.')[0]);
   $('#app').innerHTML = '<div class="login"><h1>불러오는 중</h1></div>';
   let r; try { r = await load(); } catch { r = null; }
@@ -296,7 +298,7 @@ const noPrices = () => [...new Set(data.outs.filter(o => billed(o) && cost(o) ==
 const minus = () => products.filter(p => p.count !== null && p.count < 0);
 const newLinks = () => data.links || [];
 const asks = () => data.asks || [];
-const todoCount = () => data ? asks().length + objections().length + noPrices().length + minus().length + newLinks().length : 0;
+const todoCount = () => data ? asks().length + joins().length + objections().length + noPrices().length + minus().length + newLinks().length : 0;
 const lateBills = () => data.bills.filter(b => b.week < data.week && b.sum !== b.paid);
 const ADMIN_ICON = {
   todo: icon('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>'), bills: icon('<rect x="3.5" y="6" width="17" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'),
@@ -312,7 +314,7 @@ function drawAdmin() {
   if (!me().admin) { $('#app').innerHTML = top_('관리') + many; bindTop(); $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go)); return; }
   const free = products.filter(p => p.price === null).length;
   $('#app').innerHTML = top_('관리') + `<div class="hero"><p class="sub">이번 주 받을 금액</p><p class="num">${won(now.reduce((s, b) => s + b.sum, 0))}</p><p class="sub">${now.filter(b => b.sum).length}명이 꺼냈어요</p></div><p class="sec">처리할 일</p><div class="list">
-    ${item('todo', '확인할 것', asks().length ? '묶음 요청이 왔어요' : '새 바코드, 이의, 가격, 안 맞는 재고', t ? `${t}건` : '없음', t ? 'red' : '')}
+    ${item('todo', '확인할 것', joins().length ? `${joins().length}명이 가입을 신청했어요` : asks().length ? '묶음 요청이 왔어요' : '새 바코드, 이의, 가격, 안 맞는 재고', t ? `${t}건` : '없음', t ? 'red' : '')}
     ${item('bills', '정산', late.length ? `지난 주 입금 전 ${late.length}건` : '입금 확인과 사람별 금액', late.length ? won(late.reduce((s, b) => s + b.sum - b.paid, 0)) : '', 'red')}
     ${SERVER ? item('report', '월간 리포트', '한 달 약제비, 사람별, 제품별', '') : ''}
     ${data.orders ? item('inbound', '택배 입고', shortN ? `덜 온 제품 ${shortN}개` : '주문한 수량과 온 수량 맞추기', waitN ? `${waitN}개 대기` : '') : ''}</div><p class="sec">매장 관리</p><div class="list">
@@ -348,7 +350,7 @@ function showBill(b) {
 }
 function drawTodo() {
   const a = objections(), b = noPrices(), c = minus(), d = newLinks();
-  $('#app').innerHTML = subTop('확인할 것') + (asks().length + a.length + b.length + c.length + d.length ? '' : '<div class="empty"><h2>확인할 게 없어요</h2></div>') + asks().map(askCard).join('') +
+  $('#app').innerHTML = subTop('확인할 것') + (joins().length + asks().length + a.length + b.length + c.length + d.length ? '' : '<div class="empty"><h2>확인할 게 없어요</h2></div>') + joinCards() + asks().map(askCard).join('') +
     a.map(l => `<div class="card"><b>${esc(l[0].userName)}님이 아니라고 했어요</b><p class="sub">${md(l[0].day)} ${esc(l[0].takerName)}님이 대신 꺼냄<br>${esc(itemsText(l))} · ${sumText(l)}</p><button class="big tint noro" data-r="${esc(l[0].id)}">누가 쓴 건지 정하기</button></div>`).join('') +
     (b.length ? `<div class="card"><b>가격이 없는 제품</b><p class="sub">${SERVER ? (me().readonly ? '매장 관리자가 가격을 넣어야 해요.</p>' : '누르면 가격을 넣을 수 있어요.</p>') + b.map(c => `<button class="row" data-p="${esc(c)}" ${me().readonly ? 'disabled' : ''}><b>${esc(nameOf(c))}</b><span class="noro">가격 넣기</span></button>`).join('') : esc(b.map(nameOf).join(', ')) + '<br>제품마스터 시트의 가격 칸을 채우면 금액에 들어가요.</p>'}</div>` : '') +
     (c.length ? `<div class="card"><b>장부보다 많이 꺼낸 제품</b><p class="sub">${esc(c.map(p => `${longName(p)} ${p.count}개`).join(', '))}<br>재고 체크에서 처음부터 다시 세어 주세요.</p></div>` : '');
@@ -357,7 +359,7 @@ function drawTodo() {
     ${d.some(l => l.kind !== '바코드 겹침') ? '<button class="big tint noro" id="allok">모두 맞아요</button>' : ''}</div>`);
   if ($('#allok')) $('#allok').onclick = async e => { const r = await act({ action: 'linkCheck', targets: d.filter(l => l.kind !== '바코드 겹침').map(l => l.id), yes: true }, e.target); render(); if (r.ok) toast('바코드를 확인했어요'); };
   $$('[data-l]').forEach(x => x.onclick = () => showLink(d.find(l => l.id === x.dataset.l)));
-  bindTop(); bindAsks();
+  bindTop(); bindAsks(); bindJoins();
   $$('[data-p]').forEach(x => x.onclick = () => editProduct(products.find(p => p.code === x.dataset.p)));
   $$('[data-r]').forEach(x => x.onclick = () => {
     const l = data.outs.filter(o => o.id === x.dataset.r), o = l[0];
@@ -384,10 +386,11 @@ function showLink(l) {
 }
 function drawStaff() {
   const l = [...data.staff].sort((a, b) => b.admin - a.admin || a.name.localeCompare(b.name, 'ko'));
-  $('#app').innerHTML = subTop('직원') + `<p class="sub">${me().readonly ? '직원 추가와 초기화는 그 매장 관리자가 해요.' : '이름을 누르면 첫 로그인 코드와 권한을 볼 수 있어요.'}</p>
+  $('#app').innerHTML = subTop('직원') + `<p class="sub">${me().readonly ? '직원 추가와 초기화는 그 매장 관리자가 해요.' : '이름을 누르면 권한과 디자이너, 파트너를 바꿀 수 있어요.'}</p>
+    ${joins().length ? `<button class="card row2" id="tojoins"><span><b>가입 신청 ${joins().length}명</b><em>눌러서 승인해 주세요</em></span></button>` : ''}${inviteCard()}
     <div class="list" style="margin-top:14px">${l.map(s => `<button class="row" data-s="${s.id}"><b>${esc(s.name)}</b><span>${[s.admin ? '관리자' : '', s.job, s.code ? '로그인 전' : ''].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>
-    <button class="big soft noro" id="add" style="margin-top:20px">직원 추가</button>`;
-  bindTop();
+    <button class="big soft noro" id="add" style="margin-top:20px">이름으로 한 명 추가</button>`;
+  bindTop(); bindInvite(); if ($('#tojoins')) $('#tojoins').onclick = () => { history.replaceState({ s: 'todo' }, ''); screen = 'todo'; render(); scrollTo(0, 0); };
   $$('[data-s]').forEach(b => { b.disabled = !!me().readonly; b.onclick = () => showStaff(b.dataset.s); });
   $('#add').onclick = () => {
     openSheet(`<h2>직원 추가</h2><p class="sub">디자이너와 파트너 모두 본인 기록만 볼 수 있어요.</p><form><label class="f">이름<input id="nm" maxlength="20" autocomplete="off"></label>${SERVER ? jobSeg('') : ''}<p class="err" role="alert"></p><button class="big">추가하기</button></form>`);
@@ -428,7 +431,8 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(() => { if (data && !document.hidden && !queue.length && $('#sheet').hidden) refresh(); }, 45000);
 (function start() {
-  if (!token) return drawLogin();
+  if (!token) return startOut();
+  store.del('join'); store.del('joinKey');
   const saved = store.get('data', null);
   if (!saved) return enter(store.get('name', ''), token);
   // 지난번 화면을 먼저 보여 주고 뒤에서 새로 받는다
