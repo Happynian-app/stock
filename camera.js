@@ -2,7 +2,11 @@
 /* ---------- 카메라 ---------- */
 let stream = null, camRun = 0, last = '', hits = 0, audio = null, wake = null;
 const canvas = document.createElement('canvas');
-ZXingWASM.prepareZXingModule({ overrides: { locateFile: f => f.endsWith('.wasm') ? 'zxing_reader.wasm' : f } });
+const ZX = { overrides: { locateFile: f => f.endsWith('.wasm') ? 'zxing_reader.wasm?v=1' : f } };   // zxing을 바꾸면 1을 올린다
+ZXingWASM.prepareZXingModule(ZX);
+let warm = false;
+/** 홈이 뜬 뒤 바코드 인식 기능을 미리 받아 둔다. 첫 번째 찍기가 빨라진다 */
+function warmScan() { if (warm) return; warm = true; setTimeout(() => Promise.resolve(ZXingWASM.prepareZXingModule({ ...ZX, fireImmediately: true })).catch(() => { warm = false; }), 700); }
 const READ = { formats: ['EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code128', 'Code39', 'ITF'], tryHarder: true, tryInvert: false, maxNumberOfSymbols: 1 };
 document.addEventListener('pointerdown', () => { try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { /* 소리 없이 */ } });
 function beep() {
@@ -49,7 +53,7 @@ async function loop(run, v) {
       try {
         const text = await readFrame(v);
         if (run !== camRun) return;
-        if (!text) { if (++miss > 6) held = ''; } else miss = 0;
+        if (!text) { if (++miss > 9) held = ''; } else miss = 0;
         if (text && text !== held && !paused) {
           hits = text === last ? hits + 1 : 1; last = text;
           if (hits >= 2) {   // 두 번 연속 같은 값일 때만 받아들인다
@@ -60,7 +64,7 @@ async function loop(run, v) {
         }
       } catch (e) { console.error(e); if (run === camRun) camMsg('바코드 인식 기능을 불러오지 못했어요.'); return; }
     }
-    await new Promise(f => setTimeout(f, 60));
+    await new Promise(f => setTimeout(f, 30));
   }
 }
 /** 화면에 보이는 네모 부분만 잘라서 읽는다. 옆 박스 바코드가 읽히는 것을 막는다 */

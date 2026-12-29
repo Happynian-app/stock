@@ -122,6 +122,7 @@ function drawHome() {
     <button class="link quiet" id="out">로그아웃</button>`;
   bindTop(); bindOut();
   $('#take').onclick = () => go('take');
+  warmScan();
   $('#out').onclick = () => {
     if (queue.length) return toast('아직 저장 중인 것이 있어요. 잠시 후 다시 해 주세요');
     call({ action: 'logout' }).catch(() => {}); signOut();
@@ -266,7 +267,7 @@ function drawStock() {
     const hit = search(stockQ, seen), is = { all: () => true, low, out: p => p.count <= 0 }, m = new Map();
     $$('[data-f]').forEach(b => { $('i', b).textContent = hit.filter(is[b.dataset.f]).length; });
     hit.filter(is[stockF]).forEach(p => { const k = lineKey(p); if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
-    const tap = SERVER && me().admin && !me().readonly, tag = tap ? 'button' : 'div';
+    const tap = me().admin && !me().readonly, tag = tap ? 'button' : 'div';
     const row = p => `<${tag} class="row"${tap ? ` data-e="${esc(p.code)}"` : ''}><span class="l"><b>${esc(full(p))}</b><em>${p.price === null ? '가격 확인 중' : won(p.price)}</em></span>
       <span class="have">${p.count <= 0 ? '<i class="tag red">품절</i>' : `${low(p) ? '<i class="tag amber">부족</i>' : ''}<strong>${p.count}개</strong>`}${p.base > 0 && p.count < p.base ? `<em>기준 ${p.base}개</em>` : ''}</span></${tag}>`;
     $('#list').innerHTML = [...m].map(([k, l]) => `<p class="sec">${esc(k)}</p><div class="list">${l.map(row).join('')}</div>`).join('') || '<p class="sub empty">해당하는 제품이 없어요.</p>';
@@ -316,10 +317,10 @@ function drawAdmin() {
   $('#app').innerHTML = top_('관리') + `<div class="hero"><p class="sub">이번 주 받을 금액</p><p class="num">${won(now.reduce((s, b) => s + b.sum, 0))}</p><p class="sub">${now.filter(b => b.sum).length}명이 꺼냈어요</p></div><p class="sec">처리할 일</p><div class="list">
     ${item('todo', '확인할 것', joins().length ? `${joins().length}명이 가입을 신청했어요` : asks().length ? '묶음 요청이 왔어요' : '새 바코드, 이의, 가격, 안 맞는 재고', t ? `${t}건` : '없음', t ? 'red' : '')}
     ${item('bills', '정산', late.length ? `지난 주 입금 전 ${late.length}건` : '입금 확인과 사람별 금액', late.length ? won(late.reduce((s, b) => s + b.sum - b.paid, 0)) : '', 'red')}
-    ${SERVER ? item('report', '월간 리포트', '한 달 약제비, 사람별, 제품별', '') : ''}
+    ${item('report', '월간 리포트', '한 달 약제비, 사람별, 제품별', '')}
     ${data.orders ? item('inbound', '택배 입고', shortN ? `덜 온 제품 ${shortN}개` : '주문한 수량과 온 수량 맞추기', waitN ? `${waitN}개 대기` : '') : ''}</div><p class="sec">매장 관리</p><div class="list">
     ${view ? '' : item('check', '재고 체크', '바코드 등록과 개수 세기', `${done} / ${must.length}`)}
-    ${SERVER ? item('prices', '입고가', '우리 매장이 사 오는 가격', free ? `빈 곳 ${free}개` : '') : ''}
+    ${item('prices', '입고가', '우리 매장이 사 오는 가격', free ? `빈 곳 ${free}개` : '')}
     ${item('staff', '직원', '계정, 권한, 첫 로그인 코드', `${data.staff.length}명`)}${data.group ? `<button class="row" id="grp">${ADMIN_ICON.hq}<span class="l"><b>묶음</b><em>${data.group.names.length ? `${esc(data.group.names.join(', '))}님이 우리 매장을 볼 수 있어요` : '아직 묶음 관리자가 없어요'}</em></span><strong>${esc(data.group.name)}</strong></button>` : ''}</div>` + (me().top && view ? '<button class="link quiet" id="ren">매장 이름 바꾸기</button>' : '') + many;
   if ($('#grp')) $('#grp').onclick = showMyGroup;
   if ($('#ren')) $('#ren').onclick = () => askName('매장 이름 바꾸기', '예: 강남점', data.store, async (name, b) => { const r = await hqAct({ action: 'hqStoreName', shop: view, name }, b); if (r.ok) { closeSheet(); render(); toast('바꿨어요'); } });
@@ -352,7 +353,7 @@ function drawTodo() {
   const a = objections(), b = noPrices(), c = minus(), d = newLinks();
   $('#app').innerHTML = subTop('확인할 것') + (joins().length + asks().length + a.length + b.length + c.length + d.length ? '' : '<div class="empty"><h2>확인할 게 없어요</h2></div>') + joinCards() + asks().map(askCard).join('') +
     a.map(l => `<div class="card"><b>${esc(l[0].userName)}님이 아니라고 했어요</b><p class="sub">${md(l[0].day)} ${esc(l[0].takerName)}님이 대신 꺼냄<br>${esc(itemsText(l))} · ${sumText(l)}</p><button class="big tint noro" data-r="${esc(l[0].id)}">누가 쓴 건지 정하기</button></div>`).join('') +
-    (b.length ? `<div class="card"><b>가격이 없는 제품</b><p class="sub">${SERVER ? (me().readonly ? '매장 관리자가 가격을 넣어야 해요.</p>' : '누르면 가격을 넣을 수 있어요.</p>') + b.map(c => `<button class="row" data-p="${esc(c)}" ${me().readonly ? 'disabled' : ''}><b>${esc(nameOf(c))}</b><span class="noro">가격 넣기</span></button>`).join('') : esc(b.map(nameOf).join(', ')) + '<br>제품마스터 시트의 가격 칸을 채우면 금액에 들어가요.</p>'}</div>` : '') +
+    (b.length ? `<div class="card"><b>가격이 없는 제품</b><p class="sub">${(me().readonly ? '매장 관리자가 가격을 넣어야 해요.</p>' : '누르면 가격을 넣을 수 있어요.</p>') + b.map(c => `<button class="row" data-p="${esc(c)}" ${me().readonly ? 'disabled' : ''}><b>${esc(nameOf(c))}</b><span class="noro">가격 넣기</span></button>`).join('')}</div>` : '') +
     (c.length ? `<div class="card"><b>장부보다 많이 꺼낸 제품</b><p class="sub">${esc(c.map(p => `${longName(p)} ${p.count}개`).join(', '))}<br>재고 체크에서 처음부터 다시 세어 주세요.</p></div>` : '');
   if (d.length) $('#app').insertAdjacentHTML('beforeend', `<div class="card"><b>꺼내면서 모인 바코드 ${d.length}개</b><p class="sub">제품과 바코드가 맞는지 확인해 주세요. 확인 전에도 찍을 수 있어요.</p>
     ${d.map(l => `<button class="row" data-l="${esc(l.id)}"><span class="l"><b>${esc(nameOf(l.code))}</b><em>${l.kind === '바코드 겹침' ? '다른 제품과 바코드가 겹쳐요 · ' : ''}${l.day ? md(l.day) + ' ' : ''}${esc(l.who)} · ${esc(l.bc)}</em></span></button>`).join('')}
@@ -393,12 +394,12 @@ function drawStaff() {
   bindTop(); bindInvite(); if ($('#tojoins')) $('#tojoins').onclick = () => { history.replaceState({ s: 'todo' }, ''); screen = 'todo'; render(); scrollTo(0, 0); };
   $$('[data-s]').forEach(b => { b.disabled = !!me().readonly; b.onclick = () => showStaff(b.dataset.s); });
   $('#add').onclick = () => {
-    openSheet(`<h2>직원 추가</h2><p class="sub">디자이너와 파트너 모두 본인 기록만 볼 수 있어요.</p><form><label class="f">이름<input id="nm" maxlength="20" autocomplete="off"></label>${SERVER ? jobSeg('') : ''}<p class="err" role="alert"></p><button class="big">추가하기</button></form>`);
+    openSheet(`<h2>직원 추가</h2><p class="sub">디자이너와 파트너 모두 본인 기록만 볼 수 있어요.</p><form><label class="f">이름<input id="nm" maxlength="20" autocomplete="off"></label>${jobSeg('')}<p class="err" role="alert"></p><button class="big">추가하기</button></form>`);
     bindJob(); $('#nm').focus();
     $('#sheet form').onsubmit = async e => {
       e.preventDefault(); const name = $('#nm').value.trim();
       if (!name) { $('#sheet .err').textContent = '이름을 넣어 주세요.'; return; }
-      const r = await act({ action: 'staffAdd', name, ...(SERVER && { job: $('#sheet [data-job][aria-pressed=true]').dataset.job }) }, $('#sheet .big')); if (!r.ok) return;
+      const r = await act({ action: 'staffAdd', name, job: $('#sheet [data-job][aria-pressed=true]').dataset.job }, $('#sheet .big')); if (!r.ok) return;
       render(); showStaff(r.id);
     };
   };
@@ -410,7 +411,7 @@ function showStaff(id) {
   const lock = s.guard && !me().top && id !== me().id;
   openSheet(`<h2>${esc(s.name)}</h2><p class="sub">${s.admin ? '관리자예요. 재고 체크, 정산, 직원 관리를 할 수 있어요.' : '꺼내기, 재고 보기, 내 정산을 쓸 수 있어요.'}</p>
     ${s.code ? `<div class="card"><p class="sub">첫 로그인 코드</p><p class="codebig">${esc(s.code)}</p><button class="link" id="cp">안내 문구 복사</button></div>` : ''}
-    ${SERVER && !lock ? jobSeg(s.job || '') : ''}${lock ? '<p class="sub">여러 매장을 맡은 분이라 최고 관리자만 바꿀 수 있어요.</p>' : ''}<div class="stack"><button class="big soft" id="role" ${lock ? 'hidden' : ''}>${s.admin ? '관리자에서 빼기' : '관리자로 지정'}</button>
+    ${!lock ? jobSeg(s.job || '') : ''}${lock ? '<p class="sub">여러 매장을 맡은 분이라 최고 관리자만 바꿀 수 있어요.</p>' : ''}<div class="stack"><button class="big soft" id="role" ${lock ? 'hidden' : ''}>${s.admin ? '관리자에서 빼기' : '관리자로 지정'}</button>
     ${s.code || lock ? '' : '<button class="big soft" id="reset">비밀번호 초기화</button>'}${id === me().id || lock ? '' : '<button class="big warn" id="off">그만둔 직원으로 바꾸기</button>'}<button class="big soft" id="x">닫기</button></div>`);
   $('#x').onclick = closeSheet;
   if ($('#cp')) $('#cp').onclick = () => copyText(invite(shopName(), data.shop || shop(), s.name, s.code));
@@ -439,3 +440,4 @@ setInterval(() => { if (data && !document.hidden && !queue.length && $('#sheet')
   setData(saved); queue.forEach(applyLocal); screen = 'home'; render();
   if (queue.length) pump(); else refresh();
 })();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});   // 앱 파일을 폰에 둔다
