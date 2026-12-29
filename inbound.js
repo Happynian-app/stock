@@ -57,7 +57,7 @@ async function closeLines(list, state, btn, msg) {
 }
 /** 거래처가 볼 이름에는 '밀본 3%' 대신 '밀본 산화제 3%'처럼 종류를 붙인다 */
 const fullName = o => { const p = products.find(x => x.code === o.code), n = orderName(o); return p?.kind === '산화제' && !n.includes('산화제') ? n.replace(p.brand, p.brand + ' 산화제') : n; };
-const supplierText = list => `안녕하세요, 해피니언 플래그십입니다.\n주문한 제품 중 덜 온 것이 있어 확인 부탁드립니다.\n\n${list.map(o => `- ${fullName(o)}: ${md(o.day)} 주문 ${o.n}개, 도착 ${o.got}개 (${leftOf(o)}개 부족)`).join('\n')}\n\n누락인지 품절인지 알려주시면 감사하겠습니다.`;
+const supplierText = list => `안녕하세요, 해피니언 ${shopName()}입니다.\n주문한 제품 중 덜 온 것이 있어 확인 부탁드립니다.\n\n${list.map(o => `- ${fullName(o)}: ${md(o.day)} 주문 ${o.n}개, 도착 ${o.got}개 (${leftOf(o)}개 부족)`).join('\n')}\n\n누락인지 품절인지 알려주시면 감사하겠습니다.`;
 /** 거래처마다 따로 알릴 수 있게 브랜드별로 복사한다 */
 function showShort() {
   const m = new Map(); shortLines().forEach(o => { if (!m.has(o.group)) m.set(o.group, []); m.get(o.group).push(o); });
