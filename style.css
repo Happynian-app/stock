@@ -184,3 +184,14 @@ p.empty{padding:48px 0}
 #sheet .card .link{background:var(--surface);padding:0 14px}
 #sheet .row+.row{border-top:1px solid var(--line)}
 @media (min-height:600px){#sheet:has(>.stack:last-child){padding-bottom:0}#sheet>.stack:last-child{position:sticky;bottom:0;background:var(--sheet);padding:12px 0 calc(20px + env(safe-area-inset-bottom))}}
+
+/* 여러 매장 */
+.awaybar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -20px;padding:6px 20px;background:var(--accent);color:var(--on);font-size:15px;position:sticky;top:0;z-index:4}
+.awaybar button{min-height:44px;padding:0 4px;font-weight:600;white-space:nowrap}
+.away .find{top:56px}
+.away .noaway,.ro .noro{display:none}
+.gh{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.gh em{display:block;font-weight:400}.gh .link{background:none;padding:0 4px}
+.row.pr input{width:112px;height:48px;border:0;border-radius:12px;background:var(--card);text-align:right;padding:0 12px;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.row.pr{gap:8px}.row.pr input::placeholder{color:var(--sub);font-weight:400}.row.pr input.bad{outline:2px solid var(--red)}
+.check small{font-size:13px}
