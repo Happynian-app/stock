@@ -195,3 +195,14 @@ p.empty{padding:48px 0}
 .row.pr input{width:112px;height:48px;border:0;border-radius:12px;background:var(--card);text-align:right;padding:0 12px;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
 .row.pr{gap:8px}.row.pr input::placeholder{color:var(--sub);font-weight:400}.row.pr input.bad{outline:2px solid var(--red)}
 .check small{font-size:13px}
+
+/* 초대 링크로 가입 */
+.login.join{padding-top:7vh}.login.join>.sub{margin-bottom:20px}
+.tip{margin:0 0 20px}.tip .sub{margin:4px 0 0!important}
+.login .seg{margin-bottom:18px}
+.login .seg [aria-pressed=true]{background:var(--accent);color:var(--on)}
+.qr{background:#fff;border-radius:18px;padding:6px;max-width:280px;margin:0 auto}.qr svg{display:block;width:100%;height:auto}
+.link-text{user-select:all;-webkit-user-select:all;word-break:break-all;text-align:center}
+.join-row{border-top:1px solid var(--line)}
+.row .mini2{display:flex;gap:6px;flex:none}.card .mini2 .link{background:var(--accent-soft);padding:0 14px}.card .mini2 .no{background:var(--card);color:var(--sub)}
+.list+.card,.sub+.card{margin-top:14px}.card .sub+.join-row{margin-top:12px}

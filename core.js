@@ -19,6 +19,8 @@ const weekSpan = w => `${md(w)} ~ ${md(addDays(w, 6))}`;
 const SERVER = !!window.API_KEY;   // true: 서버 DB, false: 구글 시트
 const urlShop = new URLSearchParams(location.search).get('shop');
 if (/^[a-z0-9-]{2,30}$/.test(urlShop || '')) store.set('shop', urlShop);
+const urlJoin = new URLSearchParams(location.search).get('join');
+if (/^[0-9a-f]{16}$/.test(urlJoin || '')) store.set('join', urlJoin);   // 초대 링크. 가입을 마치면 지운다
 const shop = () => store.get('shop', HOME);
 const shopName = () => data?.store || store.get('shopName', shop() === 'flagship' ? '플래그십' : '매장');
 let token = store.get('token', '');
@@ -39,6 +41,8 @@ const MSG = {
   WEEK_OPEN: '이번 주는 일요일이 지나야 확인할 수 있어요.', CHANGED: '그 사이 금액이 바뀌었어요. 다시 확인해 주세요.', NO_PRICE: '가격이 없는 제품이 있어요. 가격을 먼저 넣어 주세요.',
   SAME_NAME: '같은 이름이 이미 있어요. 구분되게 적어 주세요.', LAST_ADMIN: '관리자가 한 명은 있어야 해요.', SELF: '본인은 뺄 수 없어요.',
   TOP_ONLY: '최고 관리자만 할 수 있어요.', LAST_TOP: '최고 관리자가 한 명은 있어야 해요.', NOT_JOINED: '첫 로그인을 마친 분만 정할 수 있어요.', SAME_SLUG: '이미 쓰는 영문 이름이에요. 다르게 적어 주세요.',
+  NO_INVITE: '초대 링크가 바뀌었어요. 매장 관리자에게 새 링크를 받아 주세요.', HAS_NAME: '이미 가입한 이름이에요. 같은 이름이 있으면 구분되게 적어 주세요.', WAIT_NAME: '같은 이름으로 먼저 신청한 분이 있어요. 본인이면 그때 정한 비밀번호를 넣고, 아니면 이름을 구분되게 적어 주세요.',
+  WAIT: '아직 관리자가 승인하지 않았어요. 관리자에게 알려 주세요.', JOIN_FULL: '신청이 너무 많이 쌓였어요. 관리자에게 알려 주세요.', NO_JOIN: '신청을 찾을 수 없어요.', ADMIN_NAME: '관리자로 정해 둔 이름이에요. 직원 화면의 첫 로그인 코드로 로그인하게 해 주세요.',
   IN_GROUP: '이미 다른 묶음에 들어 있는 매장이에요.', NO_VIEW: '이 매장을 볼 권한이 없어요.', VIEW_ONLY: '다른 매장에서는 할 수 없는 일이에요.',
   NO_STORE: '매장 코드가 맞지 않아요. 관리자에게 받은 링크로 다시 열어 주세요.', NO_ORDER_SHEET: '이 매장은 주문표가 연결돼 있지 않아요. 직접 넣기를 써 주세요.',
   NO_SHEET: '주문표 시트를 열지 못했어요. 시트가 지워졌거나 권한이 바뀌었는지 확인해 주세요.'
