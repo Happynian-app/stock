@@ -9,8 +9,8 @@ const TABS = [
   ['mine', '내 정산', icon('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')],
   ['admin', '관리', icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>')]
 ];
-const DRAW = { home: drawHome, stock: drawStock, mine: drawMine, admin: drawAdmin, take: drawTake, check: drawCheck, scan: drawScan, bills: drawBills, todo: drawTodo, staff: drawStaff, inbound: drawInbound, recv: drawRecv, prices: drawPrices, hq: drawHq, report: drawReport };
-const PARENT = { take: 'home', check: 'admin', scan: 'check', bills: 'admin', todo: 'admin', staff: 'admin', inbound: 'admin', recv: 'inbound', prices: 'admin', hq: 'admin', report: 'admin' };
+const DRAW = { home: drawHome, stock: drawStock, mine: drawMine, admin: drawAdmin, take: drawTake, check: drawCheck, scan: drawScan, bills: drawBills, todo: drawTodo, staff: drawStaff, inbound: drawInbound, recv: drawRecv, prices: drawPrices, hq: drawHq, report: drawReport, myrep: drawReport };
+const PARENT = { take: 'home', check: 'admin', scan: 'check', bills: 'admin', todo: 'admin', staff: 'admin', inbound: 'admin', recv: 'inbound', prices: 'admin', hq: 'admin', report: 'admin', myrep: 'mine' };
 const isTab = s => !PARENT[s];
 const boss = () => me().admin || me().hq;   // 관리 탭이 보이는 사람
 function render() {
@@ -39,7 +39,7 @@ function redraw() {
   if (screen === 'scan') drawChips(); else if (screen === 'take') drawBasket(); else if (screen === 'recv') drawRows();
   else if ($('#sheet').hidden && document.activeElement?.tagName !== 'INPUT') render();
 }
-function go(s) { if (s === 'report') { rep = null; repMonth = ''; repJob = ''; } if (!isTab(s)) history.pushState({ s }, ''); screen = s; closeSheet(); render(); scrollTo(0, 0); }
+function go(s) { if (s === 'report' || s === 'myrep') { rep = null; repMonth = ''; repJob = ''; } if (!isTab(s)) history.pushState({ s }, ''); screen = s; closeSheet(); render(); scrollTo(0, 0); }
 addEventListener('popstate', () => { if (view && isTab(screen)) return leaveStore(); if (PARENT[screen]) { stopCam(); screen = PARENT[screen]; closeSheet(); render(); scrollTo(0, 0); } });
 const top_ = t => `<div class="top"><h2>${esc(t)}</h2><button class="sync" id="sync"></button></div>`;
 const subTop = t => `<div class="top"><button class="back" aria-label="뒤로">${ICON_BACK}</button><h2 style="flex:1">${esc(t)}</h2><button class="sync" id="sync"></button></div>`;
@@ -47,7 +47,7 @@ function bindTop() { if ($('.back')) $('.back').onclick = () => history.back(); 
 async function refresh() {
   checkVersion();
   if (queue.length) return pump();
-  try { await load(); if (screen === 'hq') await loadHq(); if (screen === 'report') await loadReport(); } catch { offline = true; }
+  try { await load(); if (screen === 'hq') await loadHq(); if (screen === 'report' || screen === 'myrep') await loadReport(); } catch { offline = true; }
   redraw(); paintSync();
 }
 
@@ -285,12 +285,12 @@ const billTag = b => { const [c, t] = BILL_TAG[billState(b)] || ['', '진행 중
 const billState = b => b.week === data.week ? '아직 진행 중' : b.sum === b.paid && !b.noPrice ? '입금 확인했어요' : '입금 전';
 function drawMine() {
   const mine = data.bills.filter(b => b.staff === me().id).map(b => b.week), weeks = [...new Set([data.week, ...mine])].sort().reverse();
-  $('#app').innerHTML = top_('내 정산') + weeks.map(w => {
+  $('#app').innerHTML = top_('내 정산') + `<div class="list" style="margin-bottom:16px"><button class="row" id="myrep">${ADMIN_ICON.report}<span class="l"><b>내 월 보고서</b><em>한 달 사용액, 많이 쓴 제품</em></span></button></div>` + weeks.map(w => {
     const b = myBill(w) || { week: w, sum: 0, paid: 0, noPrice: 0 }, l = weekOuts(me().id, w);
     return `<section class="week"><div class="wh"><span><b>${weekName(w)}</b><em>${weekSpan(w)}</em></span><span class="r"><strong>${won(b.sum)}</strong>${billTag(b)}</span></div>
       ${l.length ? l.map(outRow).join('') : '<p class="sub">꺼낸 게 없어요.</p>'}</section>`;
   }).join('');
-  bindTop(); bindOut();
+  bindTop(); bindOut(); $('#myrep').onclick = () => go('myrep');
 }
 
 /* ---------- 관리 ---------- */
