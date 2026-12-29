@@ -97,27 +97,10 @@ function pickSame(p, bc) {
 function showProduct(p) {
   if (!p.units.length && !p.pack) return want(p) ? askAbsent([p]) : toast('박스 바코드를 찍으면 연결돼요');
   openSheet(`<h2>${esc(lineKey(p))} ${esc(full(p))}</h2><p class="sub">${p.count === null ? '바코드는 있고, 아직 세지 않았어요' : `${p.count}개 있어요`}<br><span class="code">${p.units.map(esc).join('<br>')}${p.pack ? `<br>${esc(p.pack)} (${p.packQty}개 상자)` : ''}</span></p>
-    <div class="stack">${p.units.length ? '<button class="big" id="num">개수 넣기</button>' : ''}${SERVER ? '<button class="big soft" id="price">가격과 기준 재고</button>' : ''}${SERVER && p.count === null && !p.absent ? '<button class="big soft" id="none">우리 매장에 없어요</button>' : ''}<button class="big soft" id="x">닫기</button><button class="big warn" id="un">잘못 연결했어요. 비우고 다시 찍기</button></div>`);
-  if ($('#price')) $('#price').onclick = () => editProduct(p);
-  if ($('#none')) $('#none').onclick = () => askAbsent([p]);
+    <div class="stack">${p.units.length ? '<button class="big" id="num">개수 넣기</button>' : ''}<button class="big soft" id="x">닫기</button><button class="big warn" id="un">잘못 연결했어요. 비우고 다시 찍기</button></div>`);
   $('#x').onclick = closeSheet;
   if ($('#num')) $('#num').onclick = () => askCount(p, p.units[0], sharing(p.units[0]).length > 0);
   $('#un').onclick = () => { push({ action: 'unlink', id: newId(), code: p.code }); closeSheet(); drawChips(); toast(`${full(p)} 등록을 비웠어요`); };
-}
-/** 가격과 기준 재고. 우리 매장 값만 바뀐다 */
-function editProduct(p) {
-  openSheet(`<h2>${esc(longName(p))}</h2><p class="sub">우리 매장에만 적용돼요. 이미 꺼낸 기록의 가격은 바뀌지 않아요.</p><form>
-    <label class="f">가격 (원)<input id="pr" inputmode="numeric" maxlength="8" autocomplete="off" value="${p.price ?? ''}"></label>
-    <label class="f">기준 재고 (이보다 적으면 부족으로 보여요)<input id="bs" inputmode="numeric" maxlength="4" autocomplete="off" value="${p.base || ''}"></label>
-    <p class="err" role="alert"></p><div class="stack"><button class="big">저장하기</button><button type="button" class="big soft" id="x">닫기</button></div></form>`);
-  $('#x').onclick = closeSheet;
-  $('#sheet form').onsubmit = async e => {
-    e.preventDefault();
-    const pr = $('#pr').value.replace(/[,\s]/g, ''), bs = $('#bs').value.trim() || '0';
-    if (!/^\d{1,8}$/.test(pr) || !/^\d{1,4}$/.test(bs)) { $('#sheet .err').textContent = '숫자로 넣어 주세요.'; return; }
-    const r = await act({ action: 'productSet', code: p.code, price: Number(pr), base: Number(bs) }, $('#sheet .big'));
-    if (r.ok) { closeSheet(); redraw(); toast('저장했어요'); }
-  };
 }
 function askAbsent(list) {
   const one = list.length === 1;
