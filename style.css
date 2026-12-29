@@ -102,7 +102,7 @@ em{font-style:normal}
 .row .l{white-space:normal;color:inherit;font-size:inherit;flex:1;min-width:0}
 .row strong,.row2 strong,.wh strong{font-weight:600;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .row.off{opacity:.5}.row.off strong{text-decoration:line-through}
-.red,.redt{color:var(--red)!important}.amber{color:var(--amber)}
+.red{color:var(--red)!important}.amber{color:var(--amber)}
 .row u{color:var(--amber);text-decoration:none}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .card .big.soft{background:var(--card)}
@@ -206,3 +206,5 @@ p.empty{padding:48px 0}
 .join-row{border-top:1px solid var(--line)}
 .row .mini2{display:flex;gap:6px;flex:none}.card .mini2 .link{background:var(--accent-soft);padding:0 14px}.card .mini2 .no{background:var(--card);color:var(--sub)}
 .list+.card,.sub+.card{margin-top:14px}.card .sub+.join-row{margin-top:12px}
+/* 긴 목록은 화면에 보이는 부분만 그린다 */
+#list .list{content-visibility:auto;contain-intrinsic-size:auto 640px}

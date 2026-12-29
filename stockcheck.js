@@ -97,7 +97,7 @@ function pickSame(p, bc) {
 function showProduct(p) {
   if (!p.units.length && !p.pack) return want(p) ? askAbsent([p]) : toast('박스 바코드를 찍으면 연결돼요');
   openSheet(`<h2>${esc(lineKey(p))} ${esc(full(p))}</h2><p class="sub">${p.count === null ? '바코드는 있고, 아직 세지 않았어요' : `${p.count}개 있어요`}<br><span class="code">${p.units.map(esc).join('<br>')}${p.pack ? `<br>${esc(p.pack)} (${p.packQty}개 상자)` : ''}</span></p>
-    <div class="stack">${p.units.length ? '<button class="big" id="num">개수 넣기</button>' : ''}${SERVER ? '<button class="big soft" id="price">입고가와 기준 재고</button>' : ''}${SERVER && p.count === null && !p.absent ? '<button class="big soft" id="none">우리 매장에 없어요</button>' : ''}<button class="big soft" id="x">닫기</button><button class="big warn" id="un">잘못 연결했어요. 비우고 다시 찍기</button></div>`);
+    <div class="stack">${p.units.length ? '<button class="big" id="num">개수 넣기</button>' : ''}<button class="big soft" id="price">입고가와 기준 재고</button>${p.count === null && !p.absent ? '<button class="big soft" id="none">우리 매장에 없어요</button>' : ''}<button class="big soft" id="x">닫기</button><button class="big warn" id="un">잘못 연결했어요. 비우고 다시 찍기</button></div>`);
   if ($('#price')) $('#price').onclick = () => editProduct(p);
   if ($('#none')) $('#none').onclick = () => askAbsent([p]);
   $('#x').onclick = closeSheet;

@@ -16,7 +16,6 @@ const weekName = w => w === data.week ? '이번 주' : w === addDays(data.week, 
 const weekSpan = w => `${md(w)} ~ ${md(addDays(w, 6))}`;
 
 /* 어느 매장 앱인지. 링크의 ?shop= 으로 정하고 폰에 기억한다 */
-const SERVER = !!window.API_KEY;   // true: 서버 DB, false: 구글 시트
 const urlShop = new URLSearchParams(location.search).get('shop');
 if (/^[a-z0-9-]{2,30}$/.test(urlShop || '')) store.set('shop', urlShop);
 const urlJoin = new URLSearchParams(location.search).get('join');
@@ -50,19 +49,19 @@ const MSG = {
 async function call(body) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 40000);
   try {
-    if (SERVER && body.action !== 'orderSheet') {
+    if (body.action !== 'orderSheet') {
       const r = await fetch(window.API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: window.API_KEY }, body: JSON.stringify({ q: { token, shop: shop(), ...body } }), signal: c.signal });
       return r.ok ? await r.json() : { ok: false, error: 'SERVER' };
     }
-    if (SERVER && !window.SHEET_URL) return { ok: false, error: 'NO_ORDER_SHEET' };
+    if (!window.SHEET_URL) return { ok: false, error: 'NO_ORDER_SHEET' };
     // 주문표는 구글 시트에 있어 Apps Script가 읽는다. text/plain 이라야 사전 요청 없이 받는다
-    const r = await fetch(SERVER ? window.SHEET_URL : window.API_URL, { method: 'POST', body: JSON.stringify({ token, ...body }), signal: c.signal });
+    const r = await fetch(window.SHEET_URL, { method: 'POST', body: JSON.stringify({ token, ...body }), signal: c.signal });
     return await r.json();
   } finally { clearTimeout(t); }
 }
 function setData(r) { data = r; products = r.products; }
 async function load() {
-  const at = seq, v = view, r = await call({ action: 'boot', ...(v && { view: v }), ...(SERVER && data?.tag && { have: data.tag }) });
+  const at = seq, v = view, r = await call({ action: 'boot', ...(v && { view: v }), ...(data?.tag && { have: data.tag }) });
   if (v !== view) return r;   // 받는 사이에 다른 매장으로 옮겼다
   if (!r.ok) {
     if (r.error === 'LOGIN') signOut(MSG.LOGIN);
@@ -153,7 +152,7 @@ function applyLocal(j) {
     p.absent = false;
     p.count = j.mode === 'set' ? j.count : (p.count || 0) + j.count;
   }
-  if (j.action === 'absent') products.forEach(x => { if (j.codes.includes(x.code) && !(j.on && (SERVER ? x.count !== null : x.units.length))) x.absent = j.on; });
+  if (j.action === 'absent') products.forEach(x => { if (j.codes.includes(x.code) && !(j.on && x.count !== null)) x.absent = j.on; });
   if (j.action === 'link' && p && !findBarcode(j.barcode)) { p.units.push(j.barcode); p.absent = false; }
   if (j.action === 'unlink' && p) Object.assign(p, { units: [], pack: '', packQty: 0, count: null });
   if (j.action === 'add' && !p) products.push({ code: j.code, kind: j.kind, brand: j.brand, line: j.line, name: j.name, vol: '', price: null, base: 0, first: true, absent: false, units: [], pack: '', packQty: 0, count: null });
@@ -165,7 +164,7 @@ const label = p => (['산화제', '판매품'].includes(p.kind) && p.brand && !p
 const dup = p => products.some(q => q !== p && lineKey(q) === lineKey(p) && label(q) === label(p));
 const full = p => label(p) + (p.vol && dup(p) ? ` (${p.vol})` : '');
 const isDone = p => p.units.length > 0 && p.count !== null;   // 바코드만 모인 제품은 아직 세야 한다
-const want = p => p.first && (!p.absent || (SERVER ? p.count !== null : p.units.length > 0));   // 지금 등록할 제품
+const want = p => p.first && (!p.absent || p.count !== null);   // 지금 등록할 제품
 function lines() {
   const m = new Map();
   products.forEach(p => {
