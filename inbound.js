@@ -24,10 +24,10 @@ const missing = l => total(l, v => Math.max(0, v.want - v.n));
 function drawInbound() {
   const all = bundles(waiting()), short = shortLines(), done = receipts();
   $('#app').innerHTML = subTop('택배 입고') +
-    (recv ? `<div class="card"><b>확인하던 택배가 있어요</b><p class="sub">지금까지 ${total(Object.values(recv.got), n => n) + total(Object.values(recv.hand), n => n)}개 확인했어요.</p>
+    (recv && !view ? `<div class="card"><b>확인하던 택배가 있어요</b><p class="sub">지금까지 ${total(Object.values(recv.got), n => n) + total(Object.values(recv.hand), n => n)}개 확인했어요.</p>
       <div class="two"><button class="big soft" id="drop">지우기</button><button class="big" id="go">이어서 하기</button></div></div>`
-      : `<div class="hero"><p class="sub">아직 안 온 제품</p><p class="num">${total(waiting(), leftOf)}<small>개</small></p>${all.length ? '<button class="big" id="start">택배 받기</button>' : '<p class="sub">주문을 먼저 가져오면 온 수량과 맞춰 볼 수 있어요.</p>'}</div>`) +
-    `<button class="big ${all.length || recv ? 'soft' : ''}" id="add">주문 가져오기</button>` +
+      : `<div class="hero"><p class="sub">아직 안 온 제품</p><p class="num">${total(waiting(), leftOf)}<small>개</small></p>${all.length ? '<button class="big noaway" id="start">택배 받기</button>' : '<p class="sub">주문을 먼저 가져오면 온 수량과 맞춰 볼 수 있어요.</p>'}</div>`) +
+    `<button class="big ${all.length || recv ? 'soft' : ''} noaway" id="add">주문 가져오기</button>` +
     (short.length ? `<p class="sec">덜 온 제품</p><div class="card"><b>${short.length}종 ${total(short, leftOf)}개가 덜 왔어요</b><p class="sub">${esc(short.slice(0, 4).map(o => `${orderName(o)} ${leftOf(o)}개`).join(', '))}${short.length > 4 ? ` 외 ${short.length - 4}종` : ''}</p><button class="big tint" id="short">확인하고 거래처에 알리기</button></div>` : '') +
     bySrc(all).map(l => `<p class="sec">${md(l[0].day)} ${srcName(l[0].src)}</p><div class="list">` + l.map(b => {
       const n = total(b.lines, leftOf);
@@ -47,7 +47,7 @@ function showBundle(key) {
   const b = bundles(waiting()).find(x => x.key === key); if (!b) return closeSheet();
   openSheet(`<h2>${md(b.day)} ${esc(b.group)}</h2><p class="sub">${srcName(b.src)} · ${b.lines.length}종 ${total(b.lines, leftOf)}개를 기다려요</p>
     ${b.lines.map(o => `<div class="row"><span class="l"><b>${esc(orderName(o))}</b><em>${o.who ? esc(o.who) : ''}${o.code ? '' : `${o.who ? ' · ' : ''}제품을 아직 안 골랐어요`}</em></span><strong>${o.got ? `${o.got} / ${o.n}` : o.n}개</strong></div>`).join('')}
-    <div class="stack" style="margin-top:16px"><button class="big soft" id="x">닫기</button><button class="big warn" id="del">이 주문은 이미 받았어요. 목록에서 빼기</button></div>`);
+    <div class="stack" style="margin-top:16px"><button class="big soft" id="x">닫기</button><button class="big warn noaway" id="del">이 주문은 이미 받았어요. 목록에서 빼기</button></div>`);
   $('#x').onclick = closeSheet;
   $('#del').onclick = e => sure(e.target, '정말 뺄까요?', () => closeLines(b.lines, '취소', e.target, '목록에서 뺐어요'));
 }
@@ -63,7 +63,7 @@ function showShort() {
   const m = new Map(); shortLines().forEach(o => { if (!m.has(o.group)) m.set(o.group, []); m.get(o.group).push(o); });
   if (!m.size) return closeSheet();
   openSheet(`<h2>덜 온 제품</h2><p class="sub">거래처에 보낼 문구를 브랜드별로 복사할 수 있어요. 다음 택배로 오면 그때 찍으면 돼요.</p>
-    ${[...m].map(([g, l]) => `<p class="gap">${esc(g)}</p>${l.map(o => `<div class="row"><span class="l"><b>${esc(orderName(o))}</b><em>${md(o.day)} 주문 ${o.n}개 중 ${o.got}개 옴${o.who ? ` · ${esc(o.who)}` : ''}</em></span><button class="link" data-end="${esc(o.id)}">안 와요</button></div>`).join('')}<button class="big tint" data-copy="${esc(g)}">${esc(g)} 문구 복사</button>`).join('')}
+    ${[...m].map(([g, l]) => `<p class="gap">${esc(g)}</p>${l.map(o => `<div class="row"><span class="l"><b>${esc(orderName(o))}</b><em>${md(o.day)} 주문 ${o.n}개 중 ${o.got}개 옴${o.who ? ` · ${esc(o.who)}` : ''}</em></span><button class="link noaway" data-end="${esc(o.id)}">안 와요</button></div>`).join('')}<button class="big tint" data-copy="${esc(g)}">${esc(g)} 문구 복사</button>`).join('')}
     <div class="stack" style="margin-top:16px"><button class="big soft" id="x">닫기</button></div>`);
   $('#x').onclick = closeSheet;
   $$('[data-copy]').forEach(b => b.onclick = async () => {
@@ -80,7 +80,7 @@ function showReceipt(id) {
   const uncounted = l.some(v => v.code && v.n && products.some(p => p.code === v.code && p.count === null));
   openSheet(`<h2>${md(l[0].day)} ${esc(l[0].at)}</h2><p class="sub">${esc(l[0].who)}님이 확인 · ${total(l, v => v.n)}개 받음${missing(l) ? ` · ${missing(l)}개 부족` : ''}${uncounted ? '<br>아직 안 센 제품은 재고 체크 때 이번에 온 박스까지 같이 세어 주세요.' : ''}</p>
     ${l.map(v => `<div class="row"><span class="l"><b>${esc(orderName(v))}</b><em>${v.kind === '주문' ? `기다리던 수량 ${v.want}개` : esc(v.kind)}</em></span><strong class="${v.kind !== '주문' || v.n > v.want ? 'amber' : v.n < v.want ? 'red' : ''}">${v.n}개</strong></div>`).join('')}
-    <div class="stack" style="margin-top:16px"><button class="big soft" id="x">닫기</button><button class="big warn" id="un">잘못 확인했어요. 되돌리기</button></div>`);
+    <div class="stack" style="margin-top:16px"><button class="big soft" id="x">닫기</button><button class="big warn noaway" id="un">잘못 확인했어요. 되돌리기</button></div>`);
   $('#x').onclick = closeSheet;
   $('#un').onclick = e => sure(e.target, '정말 되돌릴까요? 더한 재고도 빠져요', async () => {
     const r = await act({ action: 'unreceive', target: id }, e.target);

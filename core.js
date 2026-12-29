@@ -26,6 +26,7 @@ let data = null, products = [];
 let queue = store.get('queue', []);     // 아직 서버에 저장되지 않은 것
 let issues = store.get('issues', []);   // 저장이 거절돼 사람이 봐야 하는 것
 let screen = 'login', line = null, offline = false, seq = 0;
+let view = '';                          // 다른 매장을 보는 중이면 그 매장의 주소 이름. 앱을 다시 열면 우리 매장으로 돌아온다
 const me = () => data.me;
 
 /* ---------- 서버 ---------- */
@@ -37,6 +38,8 @@ const MSG = {
   BAD_INPUT: '입력한 내용이 올바르지 않아요.', TOO_LATE: '이미 확정됐어요. 고치려면 관리자에게 말해 주세요.', PAID: '입금 확인이 끝난 주예요. 고치려면 관리자가 입금 확인을 먼저 풀어야 해요.',
   WEEK_OPEN: '이번 주는 일요일이 지나야 확인할 수 있어요.', CHANGED: '그 사이 금액이 바뀌었어요. 다시 확인해 주세요.', NO_PRICE: '가격이 없는 제품이 있어요. 가격을 먼저 넣어 주세요.',
   SAME_NAME: '같은 이름이 이미 있어요. 구분되게 적어 주세요.', LAST_ADMIN: '관리자가 한 명은 있어야 해요.', SELF: '본인은 뺄 수 없어요.',
+  TOP_ONLY: '최고 관리자만 할 수 있어요.', LAST_TOP: '최고 관리자가 한 명은 있어야 해요.', NOT_JOINED: '첫 로그인을 마친 분만 정할 수 있어요.', SAME_SLUG: '이미 쓰는 영문 이름이에요. 다르게 적어 주세요.',
+  NO_VIEW: '이 매장을 볼 권한이 없어요.', VIEW_ONLY: '다른 매장에서는 할 수 없는 일이에요.',
   NO_STORE: '매장 코드가 맞지 않아요. 관리자에게 받은 링크로 다시 열어 주세요.', NO_ORDER_SHEET: '이 매장은 주문표가 연결돼 있지 않아요. 직접 넣기를 써 주세요.',
   NO_SHEET: '주문표 시트를 열지 못했어요. 시트가 지워졌거나 권한이 바뀌었는지 확인해 주세요.'
 };
@@ -55,14 +58,19 @@ async function call(body) {
 }
 function setData(r) { data = r; products = r.products; }
 async function load() {
-  const at = seq, r = await call({ action: 'boot', ...(SERVER && data?.tag && { have: data.tag }) });
-  if (!r.ok) { if (r.error === 'LOGIN') signOut(MSG.LOGIN); return r; }
+  const at = seq, v = view, r = await call({ action: 'boot', ...(v && { view: v }), ...(SERVER && data?.tag && { have: data.tag }) });
+  if (v !== view) return r;   // 받는 사이에 다른 매장으로 옮겼다
+  if (!r.ok) {
+    if (r.error === 'LOGIN') signOut(MSG.LOGIN);
+    if (r.error === 'NO_VIEW' && v && data?.shop === v) { toast(MSG.NO_VIEW); hq = null; leaveStore(); }   // 보는 중에 권한이 빠졌다
+    return r;
+  }
   offline = false;
   if (r.same) return r;   // 바뀐 것이 없다
   // 받는 사이에 새로 찍은 것이 있거나 보내는 중이면 화면 쪽이 더 최신이다
   if (!data || (at === seq && !queue.length)) {
     const fresh = !data;
-    setData(r); store.set('data', r); store.set('shopName', r.store);
+    setData(r); if (!v) { store.set('data', r); store.set('shopName', r.store); }
     if (fresh) queue.forEach(applyLocal);
   }
   return r;
@@ -72,7 +80,7 @@ async function act(job, btn) {
   const t = btn && btn.textContent;
   if (btn) { btn.disabled = true; btn.textContent = '저장하는 중'; }
   let r;
-  try { r = await call({ id: newId(), ...job }); } catch { r = { ok: false, error: 'SERVER' }; }
+  try { r = await call({ id: newId(), ...(view && { view }), ...job }); } catch { r = { ok: false, error: 'SERVER' }; }
   if (r.ok || r.error === 'CHANGED') { try { await load(); } catch { offline = true; } }
   if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = t; }
   if (!r.ok) toast(MSG[r.error] || MSG.SERVER);
@@ -232,7 +240,7 @@ async function checkVersion() {
 }
 /** 하던 일이 없을 때만 바꾼다. 바꿨으면 true */
 function swapVersion() {
-  if (!newer || queue.length || basket.length || ['scan', 'take', 'recv'].includes(screen) || !$('#sheet').hidden || document.activeElement?.tagName === 'INPUT') return false;
+  if (!newer || queue.length || basket.length || priceEdit.size || ['scan', 'take', 'recv'].includes(screen) || !$('#sheet').hidden || document.activeElement?.tagName === 'INPUT') return false;
   try { if (sessionStorage.getItem(KEEP + 'swap') === newer) return false; sessionStorage.setItem(KEEP + 'swap', newer); } catch { return false; }   // 같은 버전으로 두 번 바꾸지 않는다
   location.replace(location.pathname + '?v=' + newer);
   return true;
