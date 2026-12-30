@@ -54,7 +54,7 @@ async function refresh() {
 }
 
 /* ---------- 로그인 ---------- */
-function signOut(msg) { stopCam(); token = ''; view = ''; peek = ''; hq = null; priceEdit.clear(); baseEdit.clear(); data = null; products = []; store.del('token'); store.del('data'); closeSheet(); $('#tabs').hidden = true; drawLogin(msg); }
+function signOut(msg) { stopCam(); token = ''; view = ''; peek = ''; hq = null; priceEdit.clear(); baseEdit.clear(); data = null; products = []; store.del('token'); store.del('data'); forgetFaces(); closeSheet(); $('#tabs').hidden = true; drawLogin(msg); }
 const pw = (name, label, auto) => `<label class="f">${label}<input name="${name}" type="password" inputmode="numeric" maxlength="6" autocomplete="${auto}" required></label>`;
 function drawLogin(err = '') {
   screen = 'login';
@@ -112,7 +112,7 @@ function drawHome() {
   const b = myBill(data.week), late = data.bills.filter(x => x.staff === me().id && x.week < data.week && x.sum - x.paid > 0);
   const ask = groupOuts(data.outs.filter(o => o.user === me().id && o.state === '확인중' && o.taker !== me().id));
   const today = groupOuts(data.outs.filter(o => o.day === data.today && o.taker === me().id && !o.order && o.state !== '취소')).reverse();
-  $('#app').innerHTML = `<div class="top"><span class="sub">${esc(me().name)}님</span><button class="sync" id="sync"></button></div>
+  $('#app').innerHTML = `<div class="top"><button class="mine" id="myicon" aria-label="내 아이콘 바꾸기">${face(me().id, me().name)}<span class="sub">${esc(me().name)}님</span></button><button class="sync" id="sync"></button></div>
     <button class="take" id="take">${ICON_SCAN}<span><b>꺼내기</b><em>박스 바코드를 찍어요</em></span></button>
     ${issues.map((x, i) => `<div class="card bad"><b>저장 안 됨</b><p class="sub">${esc(issueText(x))}</p><button class="link" data-issue="${i}">확인했어요</button></div>`).join('')}
     ${late.map(x => `<button class="card row2" data-mine><span><b>${weekName(x.week)} 입금 전이에요</b><em>${weekSpan(x.week)}</em></span><strong class="red">${won(x.sum - x.paid)}</strong></button>`).join('')}
@@ -124,7 +124,7 @@ function drawHome() {
     ${today.length ? `<p class="sec">오늘 꺼낸 것</p><div class="list">${today.map(outRow).join('')}</div>` : ''}
     ${peek ? '' : '<button class="link quiet" id="out">로그아웃</button>'}`;
   bindTop(); bindOut();
-  $('#take').onclick = () => go('take'); bindWishCards();
+  $('#take').onclick = () => go('take'); $('#myicon').onclick = askIcon; bindWishCards();
   warmScan();
   if ($('#out')) $('#out').onclick = () => {
     if (queue.length) return toast('아직 저장 중인 것이 있어요. 잠시 후 다시 해 주세요');
@@ -228,7 +228,7 @@ function askUser() {
   const others = data.staff.filter(s => s.id !== me().id).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   openSheet(`<h2>누가 쓰나요?</h2><div class="pickuser" role="radiogroup" aria-label="쓰는 사람">
       <button role="radio" data-u="me">나 (${esc(me().name)})</button><button role="radio" data-u="other">다른 분 대신</button><button role="radio" data-u="STORE">매장에서 써요</button></div>
-    <div class="chips" id="others" hidden>${others.map(s => `<button class="chip" data-s="${s.id}">${esc(s.name)}</button>`).join('')}</div>
+    <div class="chips" id="others" hidden>${others.map(s => `<button class="chip" data-s="${s.id}">${face(s.id, s.name)}${esc(s.name)}</button>`).join('')}</div>
     <label class="check" id="ordw"><input type="checkbox" id="ord"><span>미리 주문해 둔 제품이에요 (0원)</span></label>
     <p class="total"><span>낼 금액</span><strong id="tot"></strong></p><p class="sub" id="hint"></p><p class="err" role="alert"></p>
     <div class="stack"><button class="big" id="ok">꺼내기</button><button class="big soft" id="x">취소</button></div>`);
@@ -340,7 +340,7 @@ function drawBills() {
   const l = data.bills.filter(b => b.week === billWeek && (b.sum || b.paid || b.noPrice)).sort((a, b) => (b.sum - b.paid) - (a.sum - a.paid)), left = l.reduce((s, b) => s + b.sum - b.paid, 0);
   $('#app').innerHTML = subTop('정산') + `<div class="weeknav"><button id="prev" aria-label="이전 주" ${billWeek <= oldest ? 'disabled' : ''}>${ICON_BACK}</button><span><b>${weekName(billWeek)}</b><em>${weekSpan(billWeek)}</em></span><button id="nxt" class="flip" aria-label="다음 주" ${billWeek >= data.week ? 'disabled' : ''}>${ICON_BACK}</button></div>
     <div class="hero"><p class="sub">${billWeek === data.week ? '지금까지 합계' : '아직 안 들어온 금액'}</p><p class="num">${won(left)}</p></div>
-    ${l.length ? `<div class="list">${l.map(b => `<button class="row" data-b="${esc(b.staff)}"><span class="l"><b>${esc(b.name)}</b>${b.noPrice ? `<em>가격 없는 제품 ${b.noPrice}개</em>` : ''}</span>${billTag(b)}<strong>${won(b.sum)}</strong></button>`).join('')}</div>` : '<p class="sub">꺼낸 사람이 없어요.</p>'}`;
+    ${l.length ? `<div class="list">${l.map(b => `<button class="row" data-b="${esc(b.staff)}">${face(b.staff, b.name)}<span class="l"><b>${esc(b.name)}</b>${b.noPrice ? `<em>가격 없는 제품 ${b.noPrice}개</em>` : ''}</span>${billTag(b)}<strong>${won(b.sum)}</strong></button>`).join('')}</div>` : '<p class="sub">꺼낸 사람이 없어요.</p>'}`;
   bindTop();
   $('#prev').onclick = () => { billWeek = addDays(billWeek, -7); render(); };
   $('#nxt').onclick = () => { billWeek = addDays(billWeek, 7); render(); };
@@ -396,7 +396,7 @@ function drawStaff() {
   const l = [...data.staff].sort((a, b) => b.admin - a.admin || a.name.localeCompare(b.name, 'ko'));
   $('#app').innerHTML = subTop('직원') + `<p class="sub">${me().readonly ? '직원 추가와 초기화는 그 매장 관리자가 해요.' : '이름을 누르면 권한과 디자이너, 파트너를 바꿀 수 있어요.'}</p>
     ${joins().length ? `<button class="card row2" id="tojoins"><span><b>가입 신청 ${joins().length}명</b><em>눌러서 승인해 주세요</em></span></button>` : ''}${inviteCard()}
-    <div class="list" style="margin-top:14px">${l.map(s => `<button class="row" data-s="${s.id}"><b>${esc(s.name)}</b><span>${[s.admin ? '관리자' : '', s.job, s.code ? '로그인 전' : ''].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>
+    <div class="list" style="margin-top:14px">${l.map(s => `<button class="row" data-s="${s.id}">${face(s.id, s.name)}<b>${esc(s.name)}</b><span>${[s.admin ? '관리자' : '', s.job, s.code ? '로그인 전' : ''].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>
     <button class="big soft noro" id="add" style="margin-top:20px">이름으로 한 명 추가</button>`;
   bindTop(); bindInvite(); if ($('#tojoins')) $('#tojoins').onclick = () => { history.replaceState({ s: 'todo' }, ''); screen = 'todo'; render(); scrollTo(0, 0); };
   $$('[data-s]').forEach(b => { b.disabled = !!me().readonly; b.onclick = () => showStaff(b.dataset.s); });
@@ -419,12 +419,13 @@ function showStaff(id) {
   openSheet(`<h2>${esc(s.name)}</h2><p class="sub">${s.admin ? '관리자예요. 재고 체크, 정산, 직원 관리를 할 수 있어요.' : '꺼내기, 재고 보기, 내 정산을 쓸 수 있어요.'}</p>
     ${s.code ? `<div class="card"><p class="sub">첫 로그인 코드</p><p class="codebig">${esc(s.code)}</p><button class="link" id="cp">안내 문구 복사</button></div>` : ''}
     ${!lock ? jobSeg(s.job || '') : ''}${lock ? '<p class="sub">여러 매장을 맡은 분이라 최고 관리자만 바꿀 수 있어요.</p>' : ''}<div class="stack"><button class="big soft" id="role" ${lock ? 'hidden' : ''}>${s.admin ? '관리자에서 빼기' : '관리자로 지정'}</button>
-    ${s.code || lock ? '' : '<button class="big soft" id="reset">비밀번호 초기화</button>'}${id === me().id || lock ? '' : '<button class="big warn" id="off">그만둔 직원으로 바꾸기</button>'}<button class="big soft" id="x">닫기</button></div>`);
+    ${s.code || lock ? '' : '<button class="big soft" id="reset">비밀번호 초기화</button>'}${s.icon && !lock ? '<button class="big soft" id="noicon">아이콘 지우기</button>' : ''}${id === me().id || lock ? '' : '<button class="big warn" id="off">그만둔 직원으로 바꾸기</button>'}<button class="big soft" id="x">닫기</button></div>`);
   $('#x').onclick = closeSheet;
   if ($('#cp')) $('#cp').onclick = () => copyText(invite(shopName(), data.shop || shop(), s.name, s.code));
   const again = async (job, el, m) => { const r = await act({ staff: id, ...job }, el); if (r.ok) { render(); showStaff(id); toast(m); } };
   bindJob((job, b) => { if (job !== (s.job || '')) again({ action: 'staffJob', job }, b, job ? `${job}로 정했어요` : '안 정함으로 바꿨어요'); });
   $('#role').onclick = e => again({ action: 'staffRole', admin: !s.admin }, e.target, '권한을 바꿨어요');
+  if ($('#noicon')) $('#noicon').onclick = e => again({ action: 'iconClear' }, e.target, '아이콘을 지웠어요');
   if ($('#reset')) $('#reset').onclick = e => sure(e.target, '정말 초기화할까요? 다시 로그인해야 해요', () => again({ action: 'staffReset' }, e.target, '새 코드를 알려 주세요'));
   if ($('#off')) $('#off').onclick = e => sure(e.target, '정말 바꿀까요? 로그인이 막혀요', async () => { const r = await act({ action: 'staffOff', staff: id }, e.target); if (r.ok) { closeSheet(); render(); toast(`${s.name}님 계정을 멈췄어요`); } });
 }

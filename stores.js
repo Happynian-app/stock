@@ -52,7 +52,7 @@ function leaveStore() { homeData(); screen = 'hq'; closeSheet(); render(); scrol
 let peekBack = null;
 function askPeek() {
   const l = data.staff.filter(s => !s.admin);
-  openSheet(`<h2>누구 화면을 볼까요?</h2><p class="sub">그 쌤이 보는 화면이 그대로 나와요. 보기만 되고 저장은 안 돼요.</p>${l.map(s => `<button class="row" data-p="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.job || '')}</span></button>`).join('') || '<p class="sub empty">관리자가 아닌 직원이 없어요.</p>'}<div class="stack" style="margin-top:16px"><button class="big soft" id="x">닫기</button></div>`);
+  openSheet(`<h2>누구 화면을 볼까요?</h2><p class="sub">그 쌤이 보는 화면이 그대로 나와요. 보기만 되고 저장은 안 돼요.</p>${l.map(s => `<button class="row" data-p="${esc(s.id)}">${face(s.id, s.name)}<b>${esc(s.name)}</b><span>${esc(s.job || '')}</span></button>`).join('') || '<p class="sub empty">관리자가 아닌 직원이 없어요.</p>'}<div class="stack" style="margin-top:16px"><button class="big soft" id="x">닫기</button></div>`);
   $('#x').onclick = closeSheet;
   $$('#sheet [data-p]').forEach(b => b.onclick = () => enterPeek(b.dataset.p));
 }

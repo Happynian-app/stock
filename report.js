@@ -76,7 +76,7 @@ function paintReport(r) {
     ${sortBox(r.outs)}
     <p class="sec">새로 들어온 약</p><div class="list">${line('택배로 들어온 금액', `${r.recv.n}개${r.recvPrev ? ` · ${last} ${won(r.recvPrev)}` : ''}${miss(r.recv.noPrice)}`, won(r.recv.sum))}</div>
     <p class="sec">사람별</p>${jobs.length ? `<div class="seg ${jobs.length > 1 ? 'three' : ''}">${['', ...jobs].map(j => `<button data-j="${j}" aria-pressed="${j === repJob}">${j || '전체'}</button>`).join('')}</div><p class="sub" style="margin:0 4px 10px">${repJob || '모두'} ${shown.length}명, ${won(shown.reduce((s, p) => s + p.sum, 0))}</p>` : ''}
-    ${shown.length ? `<div class="list">${shown.map(p => `<button class="row" data-u="${esc(p.id)}"><span class="l"><b>${esc(p.name)}${p.job ? ` <i>${p.job}</i>` : ''}</b><em>${pieces(p.l)}개${r.prev[p.id] ? ` · ${last} ${won(r.prev[p.id])}` : ''}${miss(blank(p.l))}</em></span><strong>${won(p.sum)}</strong></button>`).join('')}</div>` : '<p class="sub">꺼낸 사람이 없어요.</p>'}
+    ${shown.length ? `<div class="list">${shown.map(p => `<button class="row" data-u="${esc(p.id)}">${face(p.id, p.name)}<span class="l"><b>${esc(p.name)}${p.job ? ` <i>${p.job}</i>` : ''}</b><em>${pieces(p.l)}개${r.prev[p.id] ? ` · ${last} ${won(r.prev[p.id])}` : ''}${miss(blank(p.l))}</em></span><strong>${won(p.sum)}</strong></button>`).join('')}</div>` : '<p class="sub">꺼낸 사람이 없어요.</p>'}
     <p class="sec">많이 쓴 제품</p>${goods.length ? `<div class="list">${goods.slice(0, 5).map((g, i) => goodRow(g, i)).join('')}</div>${goods.length > 5 ? `<button class="big soft" id="more" style="margin-top:10px">${goods.length}개 모두 보기</button>` : ''}` : '<p class="sub">꺼낸 제품이 없어요.</p>'}
     <p class="sec">지금 재고</p><div class="list">
       ${line('재고 총금액', `남은 ${r.stock.n}개${miss(r.stock.noPrice)}`, won(r.stock.sum))}
