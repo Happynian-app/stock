@@ -51,9 +51,11 @@ function askWishCount(p, raw) {
 }
 
 /* ---------- 관리자: 매장 주문 ---------- */
-let draft = store.get('draft', null) || { n: {}, off: [] };   // 아직 확정하지 않은 주문에서 손으로 고친 것
-const saveDraft = () => store.set('draft', draft);
-const clearDraft = () => { draft = { n: {}, off: [] }; store.del('draft'); };
+let draft = store.get(slot('draft'), null) || { n: {}, off: [] };   // 아직 확정하지 않은 주문에서 손으로 고친 것
+const saveDraft = () => store.set(slot('draft'), draft);
+const clearDraft = () => { draft = { n: {}, off: [] }; store.del(slot('draft')); };
+/** 매장을 옮기면 그 매장에서 하던 주문과 택배 확인을 꺼내 온다 */
+function loadDrafts() { recv = store.get(slot('recv'), null); draft = store.get(slot('draft'), null) || { n: {}, off: [] }; }
 /** 오고 있는 매장 몫. 쌤 개인 몫은 재고가 되지 않으니 뺀다 */
 const coming = code => total(waiting().filter(o => o.code === code && !o.staff && o.src[0] !== 'W'), leftOf);
 const lack = p => p.count === null || !p.base ? 0 : Math.max(0, p.base - Math.max(0, p.count) - coming(p.code));

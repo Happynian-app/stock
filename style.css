@@ -189,7 +189,7 @@ p.empty{padding:48px 0}
 .awaybar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -20px;padding:6px 20px;background:var(--accent);color:var(--on);font-size:15px;position:sticky;top:0;z-index:4}
 .awaybar button{min-height:44px;padding:0 4px;font-weight:600;white-space:nowrap}
 .away .find{top:56px}
-.away .noaway,.ro .noro{display:none}
+.ro .noro{display:none}
 .gh{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .gh em{display:block;font-weight:400}.gh .link{background:none;padding:0 4px}
 .row.pr input{width:112px;height:48px;border:0;border-radius:12px;background:var(--card);text-align:right;padding:0 12px;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}

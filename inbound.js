@@ -1,7 +1,7 @@
 'use strict';
 /* 택배 입고 (관리자): 주문한 수량과 실제로 온 수량을 바코드로 맞춘다 */
 let recv = store.get('recv', null);   // 확인하던 택배. 앱을 닫아도 이어서 할 수 있게 폰에 남긴다
-const saveRecv = () => recv ? store.set('recv', recv) : store.del('recv');
+const saveRecv = () => recv ? store.set(slot('recv'), recv) : store.del(slot('recv'));
 const ordersNow = () => data.orders || [];
 const leftOf = o => o.state === '대기' ? Math.max(0, o.n - o.got) : 0;
 const waiting = () => ordersNow().filter(o => leftOf(o));
@@ -24,10 +24,10 @@ const missing = l => total(l, v => Math.max(0, v.want - v.n));
 function drawInbound() {
   const all = bundles(waiting()), short = shortLines(), done = receipts();
   $('#app').innerHTML = subTop('주문과 입고') +
-    (recv && !view ? `<div class="card"><b>확인하던 택배가 있어요</b><p class="sub">지금까지 ${total(Object.values(recv.got), n => n) + total(Object.values(recv.hand), n => n)}개 확인했어요.</p>
+    (recv ? `<div class="card"><b>확인하던 택배가 있어요</b><p class="sub">지금까지 ${total(Object.values(recv.got), n => n) + total(Object.values(recv.hand), n => n)}개 확인했어요.</p>
       <div class="two"><button class="big soft" id="drop">지우기</button><button class="big" id="go">이어서 하기</button></div></div>`
-      : `<div class="hero"><p class="sub">아직 안 온 제품</p><p class="num">${total(waiting(), leftOf)}<small>개</small></p>${all.length ? '<button class="big noaway" id="start">택배 받기</button>' : '<p class="sub">주문하면 여기에 쌓이고, 택배가 오면 온 수량과 맞춰 볼 수 있어요.</p>'}</div>`) +
-    `<button class="big ${all.length || recv ? 'tint' : ''} noaway" id="mk">주문하기${newWishes().length ? ` · 개인 신청 ${newWishes().length}건` : ''}</button><button class="big soft noaway" id="add" style="margin-top:10px">${data.shop === 'flagship' ? '시트 주문 가져오기' : '이미 한 주문 직접 넣기'}</button>` +
+      : `<div class="hero"><p class="sub">아직 안 온 제품</p><p class="num">${total(waiting(), leftOf)}<small>개</small></p>${all.length ? '<button class="big noro" id="start">택배 받기</button>' : '<p class="sub">주문하면 여기에 쌓이고, 택배가 오면 온 수량과 맞춰 볼 수 있어요.</p>'}</div>`) +
+    `<button class="big ${all.length || recv ? 'tint' : ''} noro" id="mk">주문하기${newWishes().length ? ` · 개인 신청 ${newWishes().length}건` : ''}</button><button class="big soft noro" id="add" style="margin-top:10px">${data.shop === 'flagship' ? '시트 주문 가져오기' : '이미 한 주문 직접 넣기'}</button>` +
     (short.length ? `<p class="sec">덜 온 제품</p><div class="card"><b>${short.length}종 ${total(short, leftOf)}개가 덜 왔어요</b><p class="sub">${esc(short.slice(0, 4).map(o => `${orderName(o)} ${leftOf(o)}개`).join(', '))}${short.length > 4 ? ` 외 ${short.length - 4}종` : ''}</p><button class="big tint" id="short">확인하고 거래처에 알리기</button></div>` : '') +
     bySrc(all).map(l => `<p class="sec">${md(l[0].day)} ${srcName(l[0].src)}</p><div class="list">` + l.map(b => {
       const n = total(b.lines, leftOf);
@@ -48,7 +48,7 @@ function showBundle(key) {
   const b = bundles(waiting()).find(x => x.key === key); if (!b) return closeSheet();
   openSheet(`<h2>${md(b.day)} ${esc(b.group)}</h2><p class="sub">${srcName(b.src)} · ${b.lines.length}종 ${total(b.lines, leftOf)}개를 기다려요</p>
     ${b.lines.map(o => `<div class="row"><span class="l"><b>${esc(orderName(o))}</b><em>${o.who ? esc(o.who) : ''}${o.staff ? ' 개인 주문' : ''}${o.code ? '' : `${o.who ? ' · ' : ''}제품을 아직 안 골랐어요`}</em></span><strong>${o.got ? `${o.got} / ${o.n}` : o.n}개</strong></div>`).join('')}
-    <div class="stack" style="margin-top:16px">${b.src[0] === 'A' ? '<button class="big tint" id="send">거래처 문구 보기</button>' : ''}<button class="big soft" id="x">닫기</button><button class="big warn noaway" id="del">이 주문은 이미 받았어요. 목록에서 빼기</button></div>`);
+    <div class="stack" style="margin-top:16px">${b.src[0] === 'A' ? '<button class="big tint" id="send">거래처 문구 보기</button>' : ''}<button class="big soft" id="x">닫기</button><button class="big warn noro" id="del">이 주문은 이미 받았어요. 목록에서 빼기</button></div>`);
   $('#x').onclick = closeSheet;
   if ($('#send')) $('#send').onclick = () => showSend(b.src, b.group);
   $('#del').onclick = e => sure(e.target, b.lines.some(o => o.staff) ? '쌤 개인 주문도 빠져요. 정말 뺄까요?' : '정말 뺄까요?', () => closeLines(b.lines, '취소', e.target, '목록에서 뺐어요'));
@@ -59,31 +59,39 @@ async function closeLines(list, state, btn, msg) {
 }
 /** 거래처가 볼 이름에는 '밀본 3%' 대신 '밀본 산화제 3%'처럼 종류를 붙인다 */
 const fullName = o => { const p = products.find(x => x.code === o.code), n = orderName(o); return p?.kind === '산화제' && !n.includes('산화제') ? n.replace(p.brand, p.brand + ' 산화제') : n; };
-const supplierText = list => `안녕하세요, 해피니언 ${shopName()}입니다.\n주문한 제품 중 덜 온 것이 있어 확인 부탁드립니다.\n\n${list.map(o => `- ${fullName(o)}: ${md(o.day)} 주문 ${o.n}개, 도착 ${o.got}개 (${leftOf(o)}개 부족)`).join('\n')}\n\n누락인지 품절인지 알려주시면 감사하겠습니다.`;
-/** 거래처마다 따로 알릴 수 있게 브랜드별로 복사한다 */
-function showShort() {
-  const m = new Map(); shortLines().forEach(o => { if (!m.has(o.group)) m.set(o.group, []); m.get(o.group).push(o); });
+/** 같은 날 주문한 같은 제품은 한 줄로 합친다 */
+function sameItems(list) {
+  const m = new Map(); list.forEach(o => { const name = fullName(o), k = o.day + '|' + name, x = m.get(k) || { name, day: o.day, n: 0, got: 0 }; x.n += o.n; x.got += Math.min(o.n, o.got); m.set(k, x); });
+  return [...m.values()];
+}
+const supplierText = list => `안녕하세요, 해피니언 ${shopName()}입니다.\n주문한 제품 중 덜 온 것이 있어 확인 부탁드립니다.\n\n${sameItems(list).map(x => `- ${x.name}: ${md(x.day)} 주문 ${x.n}개, 도착 ${x.got}개 (${x.n - x.got}개 부족)`).join('\n')}\n\n누락인지 품절인지 알려주시면 감사하겠습니다.`;
+/** 거래처마다 따로 알릴 수 있게 브랜드별로 복사한다. id: 그 택배에서 덜 온 것만 */
+function showShort(id) {
+  const only = typeof id === 'string' ? new Set((data.recvs || []).filter(v => v.id === id && v.n < v.want).map(v => v.line)) : null;
+  const m = new Map(); shortLines().filter(o => !only || only.has(o.id)).forEach(o => { if (!m.has(o.group)) m.set(o.group, []); m.get(o.group).push(o); });
   if (!m.size) return closeSheet();
-  openSheet(`<h2>덜 온 제품</h2><p class="sub">거래처에 보낼 문구를 브랜드별로 복사할 수 있어요. 다음 택배로 오면 그때 찍으면 돼요.</p>
-    ${[...m].map(([g, l]) => `<p class="gap">${esc(g)}</p>${l.map(o => `<div class="row"><span class="l"><b>${esc(orderName(o))}</b><em>${md(o.day)} 주문 ${o.n}개 중 ${o.got}개 옴${o.who ? ` · ${esc(o.who)}` : ''}</em></span><button class="link noaway" data-end="${esc(o.id)}">안 와요</button></div>`).join('')}<button class="big tint" data-copy="${esc(g)}">${esc(g)} 문구 복사</button>`).join('')}
+  openSheet(`<h2>${only ? `주문보다 ${total([...m.values()].flat(), leftOf)}개 덜 왔어요` : '덜 온 제품'}</h2><p class="sub">아래 내용을 복사해서 거래처에 그대로 보내면 돼요. 다음 택배로 오면 그때 찍으면 돼요.</p>
+    ${[...m].map(([g, l]) => `<p class="gap">${esc(g)}</p>${l.map(o => `<div class="row"><span class="l"><b>${esc(orderName(o))}</b><em>${md(o.day)} 주문 ${o.n}개 중 ${o.got}개 옴${o.who ? ` · ${esc(o.who)}` : ''}</em></span><strong class="red">${leftOf(o)}개 부족</strong><button class="link noro" data-end="${esc(o.id)}">안 와요</button></div>`).join('')}<p class="sub ordertext">${esc(supplierText(l)).replace(/\n/g, '<br>')}</p><button class="big tint" data-copy="${esc(g)}">${esc(g)} 부족 내역 복사</button>`).join('')}
     <div class="stack" style="margin-top:16px"><button class="big soft" id="x">닫기</button></div>`);
   $('#x').onclick = closeSheet;
   $$('[data-copy]').forEach(b => b.onclick = async () => {
-    try { await navigator.clipboard.writeText(supplierText(m.get(b.dataset.copy))); toast('복사했어요. 거래처에 붙여 넣어 주세요'); }
-    catch { toast('복사하지 못했어요'); }
+    try { await navigator.clipboard.writeText(supplierText(m.get(b.dataset.copy))); b.textContent = '복사했어요'; toast('복사했어요. 거래처에 붙여 넣어 주세요'); }
+    catch { toast('복사하지 못했어요. 글자를 길게 눌러 복사해 주세요'); }
   });
   $$('[data-end]').forEach(b => b.onclick = () => sure(b, '품절로 끝내기', async () => {
     const r = await act({ action: 'orderClose', lines: [b.dataset.end], state: '마감' }, b);
-    if (r.ok) { render(); showShort(); toast('더 기다리지 않을게요'); }
+    if (r.ok) { render(); showShort(id); toast('더 기다리지 않을게요'); }
   }));
 }
 function showReceipt(id) {
   const l = (data.recvs || []).filter(v => v.id === id); if (!l.length) return closeSheet();
+  const still = l.some(v => v.n < v.want && shortLines().some(o => o.id === v.line));
   const uncounted = l.some(v => v.code && v.n && products.some(p => p.code === v.code && p.count === null));
   openSheet(`<h2>${md(l[0].day)} ${esc(l[0].at)}</h2><p class="sub">${esc(l[0].who)}님이 확인 · ${total(l, v => v.n)}개 받음${missing(l) ? ` · ${missing(l)}개 부족` : ''}${uncounted ? '<br>아직 안 센 제품은 재고 체크 때 이번에 온 박스까지 같이 세어 주세요.' : ''}</p>
     ${l.map(v => `<div class="row"><span class="l"><b>${esc(orderName(v))}</b><em>${v.kind === '주문' ? `기다리던 수량 ${v.want}개` : esc(v.kind)}</em></span><strong class="${v.kind !== '주문' || v.n > v.want ? 'amber' : v.n < v.want ? 'red' : ''}">${v.n}개</strong></div>`).join('')}
-    <div class="stack" style="margin-top:16px"><button class="big soft" id="x">닫기</button><button class="big warn noaway" id="un">잘못 확인했어요. 되돌리기</button></div>`);
+    <div class="stack" style="margin-top:16px">${still ? '<button class="big tint" id="lack">부족한 내역 보고 복사하기</button>' : ''}<button class="big soft" id="x">닫기</button><button class="big warn noro" id="un">잘못 확인했어요. 되돌리기</button></div>`);
   $('#x').onclick = closeSheet;
+  if ($('#lack')) $('#lack').onclick = () => showShort(id);
   $('#un').onclick = e => sure(e.target, '정말 되돌릴까요? 더한 재고도 빠져요', async () => {
     const r = await act({ action: 'unreceive', target: id }, e.target);
     if (r.ok) { closeSheet(); render(); toast('되돌렸어요. 다시 찍어 주세요'); }
@@ -259,7 +267,7 @@ function askFinish() {
   document.activeElement?.blur?.();
   const all = recvRows(), short = all.filter(x => x.n < x.want), over = all.filter(x => !x.extra && x.n > x.want), extra = all.filter(x => x.extra), n = total(all, x => x.n), own = ownShare(recvLines(), recv.got);
   const part = (t, l, f, c) => l.length ? `<p class="gap">${t}</p>${l.map(x => `<div class="row"><span class="l"><b>${esc(x.name)}</b><em>${x.extra ? '주문에 없음' : `주문 ${x.want}개, 온 것 ${x.n}개`}</em></span><strong class="${c}">${f(x)}</strong></div>`).join('')}` : '';
-  openSheet(`<h2>${!short.length && !over.length && !extra.length ? '주문과 딱 맞아요' : '주문과 다른 것이 있어요'}</h2><p class="sub">모두 ${n}개 확인했어요.${short.length ? ' 덜 온 제품은 계속 기다리는 것으로 남아요.' : ''}</p>
+  openSheet(`<h2>${!short.length && !over.length && !extra.length ? '주문과 딱 맞아요' : '주문과 다른 것이 있어요'}</h2><p class="sub">모두 ${n}개 확인했어요.${short.length ? ' 저장하면 부족한 내역을 복사할 수 있어요.' : ''}</p>
     ${part('덜 왔어요', short, x => `${x.want - x.n}개 부족`, 'red')}${part('더 왔어요', over, x => `${x.n - x.want}개 많음`, 'amber')}${part('주문에 없어요', extra, x => `${x.n}개`, 'amber')}
     ${own.length ? `<p class="gap">쌤에게 줄 것 (매장 재고에 넣지 마세요)</p>${own.map(x => `<div class="row"><span class="l"><b>${esc(x.o.who)}</b><em>${esc(orderName(x.o))}</em></span><strong>${x.n}개</strong></div>`).join('')}<p class="fine">저장하면 이번 주 그 쌤 정산에 들어가고, 쌤 화면에 도착했다고 나와요.</p>` : ''}
     <div class="stack" style="margin-top:16px"><button class="big" id="ok">이대로 저장하기</button><button class="big soft" id="x">더 찍기</button></div>`);
@@ -267,7 +275,9 @@ function askFinish() {
   $('#ok').onclick = () => {
     const lines = recvLines(), job = { action: 'receive', id: newId(), lines: lines.map(o => o.id), items: Object.entries(recv.got).map(([code, k]) => ({ code, n: k })), links: recv.links,
       hand: Object.entries(recv.hand).filter(([l]) => lines.some(o => o.id === l && !o.code)).map(([l, k]) => ({ line: l, n: k })) };
-    recv = null; saveRecv(); push(job); closeSheet(); history.back();
+    recv = null; saveRecv(); push(job); closeSheet();
+    if (short.length) addEventListener('popstate', () => showShort(job.id), { once: true });   // 목록으로 돌아간 뒤에 부족한 내역을 띄운다
+    history.back();
     toast(short.length ? `저장했어요. ${total(short, x => x.want - x.n)}개가 덜 왔어요` : '저장했어요. 모두 왔어요');
   };
 }

@@ -26,7 +26,7 @@ function bindSorts(r) {
   });
 }
 async function loadReport() {
-  const m = repMonth, k = repKey(m), r = await call(screen === 'myrep' ? { action: 'myReport', month: m } : { action: 'report', month: m, ...(view && { view }) });
+  const m = repMonth, k = repKey(m), r = await call(screen === 'myrep' ? { action: 'myReport', month: m, ...(peek && { as: peek }) } : { action: 'report', month: m, ...(view && { view }) });
   if (k !== repKey(repMonth)) return;   // 받는 사이에 달이나 매장을 바꿨다
   if (r.ok) rep = { ...r, key: k };
   return r;
@@ -43,7 +43,7 @@ function drawReport() {
   if (r) return mine ? paintMine(r) : paintReport(r);
   $('#rep').innerHTML = '<p class="sub empty">불러오는 중이에요.</p>';
   const say = t => { if (screen === at && $('#rep .empty')) $('#rep .empty').textContent = t; };
-  loadReport().then(x => { if (!x || screen !== at) return; if (x.ok) { drawReport(); paintSync(); if (view) awayBar(); } else say(MSG[x.error] || MSG.SERVER); }).catch(() => say('연결하지 못했어요. 위의 상태를 눌러 다시 해 주세요.'));
+  loadReport().then(x => { if (!x || screen !== at) return; if (x.ok) { drawReport(); paintSync(); awayBar(); } else say(MSG[x.error] || MSG.SERVER); }).catch(() => say('연결하지 못했어요. 위의 상태를 눌러 다시 해 주세요.'));
 }
 /** 본인 한 달 사용액. 다른 사람과 매장 금액은 서버가 보내지 않는다 */
 function paintMine(r) {

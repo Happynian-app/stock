@@ -17,8 +17,9 @@ function render() {
   if (swapVersion()) return;
   if (!data) return drawLogin();
   if (['check', 'scan', 'bills', 'todo', 'staff', 'inbound', 'recv', 'prices', 'report', 'order', 'bases'].includes(screen) && !me().admin || screen === 'admin' && !boss() || screen === 'hq' && !me().hq) screen = 'home';
-  if (view && !['admin', 'stock', 'bills', 'todo', 'staff', 'inbound', 'prices', 'report', 'bases'].includes(screen)) screen = 'admin';   // 다른 매장에서는 찍거나 꺼내지 않는다
-  document.body.classList.toggle('away', !!view); document.body.classList.toggle('ro', !!me().readonly);
+  if (me().readonly && ['check', 'scan', 'recv', 'order'].includes(screen)) screen = 'admin';   // 보기만 하는 묶음 관리자
+  if (view && ['home', 'mine', 'myrep', 'take', 'wish', 'hq'].includes(screen)) screen = 'admin';   // 본인 이름으로 쓰는 화면은 우리 매장에만 있다
+  document.body.classList.toggle('away', !!(view || peek)); document.body.classList.toggle('ro', !!me().readonly);
   $('#tabs').hidden = !isTab(screen);
   $('#tabs').innerHTML = TABS.filter(t => view ? ['stock', 'admin'].includes(t[0]) : t[0] !== 'admin' || boss()).map(([k, n, i]) =>
     `<button data-tab="${k}" ${k === screen ? 'aria-current="page"' : ''}>${i}<span>${n}</span>${k === 'admin' && todoCount() ? '<i aria-label="확인할 것 있음"></i>' : ''}</button>`).join('');
@@ -26,11 +27,12 @@ function render() {
   $('#app').classList.toggle('tabbed', isTab(screen));
   $('#app').classList.toggle('camera', ['take', 'scan', 'recv'].includes(screen));
   DRAW[screen](); paintSync();
-  if (view) awayBar();
+  awayBar();
 }
 function awayBar() {
-  $('#app').insertAdjacentHTML('afterbegin', `<div class="awaybar"><span><b>${esc(data.store)}</b> ${me().readonly ? '보는 중 (보기만)' : '보는 중'}</span><button id="leave">나가기</button></div>`);
-  $('#leave').onclick = () => { if (PARENT[screen]) { screen = 'admin'; history.go(-2); } else history.back(); };
+  if (!view && !peek) return;
+  $('#app').insertAdjacentHTML('afterbegin', `<div class="awaybar"><span>${peek ? `<b>${esc(me().name)}님 화면</b> 미리보기` : `<b>${esc(data.store)}</b> ${me().readonly ? '보는 중 (보기만)' : '보는 중'}`}</span><button id="leave">나가기</button></div>`);
+  $('#leave').onclick = () => { let n = 1; for (let s = screen; PARENT[s]; s = PARENT[s]) n++; stopCam(); screen = 'admin'; history.go(-n); };
 }
 /** 새 데이터를 받았을 때. 카메라나 입력 중인 화면은 필요한 곳만 바꾼다 */
 function redraw() {
@@ -40,7 +42,7 @@ function redraw() {
   else if ($('#sheet').hidden && document.activeElement?.tagName !== 'INPUT') render();
 }
 function go(s) { if (s === 'report' || s === 'myrep') { rep = null; repMonth = ''; repJob = ''; } if (!isTab(s)) history.pushState({ s }, ''); screen = s; closeSheet(); render(); scrollTo(0, 0); }
-addEventListener('popstate', () => { if (view && isTab(screen)) return leaveStore(); if (PARENT[screen]) { stopCam(); screen = PARENT[screen]; closeSheet(); render(); scrollTo(0, 0); } });
+addEventListener('popstate', () => { if (peek && isTab(screen)) return leavePeek(); if (view && isTab(screen)) return leaveStore(); if (PARENT[screen]) { stopCam(); screen = PARENT[screen]; closeSheet(); render(); scrollTo(0, 0); } });
 const top_ = t => `<div class="top"><h2>${esc(t)}</h2><button class="sync" id="sync"></button></div>`;
 const subTop = t => `<div class="top"><button class="back" aria-label="뒤로">${ICON_BACK}</button><h2 style="flex:1">${esc(t)}</h2><button class="sync" id="sync"></button></div>`;
 function bindTop() { if ($('.back')) $('.back').onclick = () => history.back(); if ($('#sync')) $('#sync').onclick = refresh; }
@@ -52,7 +54,7 @@ async function refresh() {
 }
 
 /* ---------- 로그인 ---------- */
-function signOut(msg) { stopCam(); token = ''; view = ''; hq = null; priceEdit.clear(); baseEdit.clear(); data = null; products = []; store.del('token'); store.del('data'); closeSheet(); $('#tabs').hidden = true; drawLogin(msg); }
+function signOut(msg) { stopCam(); token = ''; view = ''; peek = ''; hq = null; priceEdit.clear(); baseEdit.clear(); data = null; products = []; store.del('token'); store.del('data'); closeSheet(); $('#tabs').hidden = true; drawLogin(msg); }
 const pw = (name, label, auto) => `<label class="f">${label}<input name="${name}" type="password" inputmode="numeric" maxlength="6" autocomplete="${auto}" required></label>`;
 function drawLogin(err = '') {
   screen = 'login';
@@ -120,11 +122,11 @@ function drawHome() {
       <span class="sub">${b && b.noPrice ? `가격 확인 중인 제품 ${b.noPrice}개는 빠져 있어요. ` : ''}${md(addDays(data.week, 7))} 월요일에 입금해요</span></button>
     ${wishCards()}
     ${today.length ? `<p class="sec">오늘 꺼낸 것</p><div class="list">${today.map(outRow).join('')}</div>` : ''}
-    <button class="link quiet" id="out">로그아웃</button>`;
+    ${peek ? '' : '<button class="link quiet" id="out">로그아웃</button>'}`;
   bindTop(); bindOut();
   $('#take').onclick = () => go('take'); bindWishCards();
   warmScan();
-  $('#out').onclick = () => {
+  if ($('#out')) $('#out').onclick = () => {
     if (queue.length) return toast('아직 저장 중인 것이 있어요. 잠시 후 다시 해 주세요');
     call({ action: 'logout' }).catch(() => {}); signOut(); drawLanding();
   };
@@ -304,6 +306,7 @@ const todoCount = () => data ? asks().length + newWishes().length + joins().leng
 const lateBills = () => data.bills.filter(b => b.week < data.week && b.sum !== b.paid);
 const ADMIN_ICON = {
   todo: icon('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>'), bills: icon('<rect x="3.5" y="6" width="17" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'),
+  peek: icon('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
   bases: icon('<path d="M4 20h16M6 20v-6h4v6M14 20V8h4v12M4 5h16"/>'),
   inbound: icon('<path d="M3 6.5h11v10H3zM14 10h4l3 3v3.500h-7z"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>'), check: ICON_SCAN,
   report: icon('<path d="M5 20V11M12 20V4M19 20v-6"/>'),
@@ -321,11 +324,12 @@ function drawAdmin() {
     ${item('bills', '정산', late.length ? `지난 주 입금 전 ${late.length}건` : '입금 확인과 사람별 금액', late.length ? won(late.reduce((s, b) => s + b.sum - b.paid, 0)) : '', 'red')}
     ${item('report', '월간 리포트', '한 달 약제비, 사람별, 제품별', '')}
     ${data.orders ? item('inbound', '주문과 입고', newWishes().length ? `개인 주문 신청 ${newWishes().length}건` : shortN ? `덜 온 제품 ${shortN}개` : '부족한 제품 주문, 택배 확인', waitN ? `${waitN}개 대기` : '') : ''}</div><p class="sec">매장 관리</p><div class="list">
-    ${view ? '' : item('check', '재고 체크', '바코드 등록과 개수 세기', `${done} / ${must.length}`)}
+    ${me().readonly ? '' : item('check', '재고 체크', '바코드 등록과 개수 세기', `${done} / ${must.length}`)}
     ${item('prices', '입고가', '우리 매장이 사 오는 가격', free ? `빈 곳 ${free}개` : '')}
     ${item('bases', '기준 재고', '매장에 늘 둘 개수', products.some(p => p.base) ? `${products.filter(p => p.base).length}종` : '안 정함')}
-    ${item('staff', '직원', '계정, 권한, 첫 로그인 코드', `${data.staff.length}명`)}${data.group ? `<button class="row" id="grp">${ADMIN_ICON.hq}<span class="l"><b>묶음</b><em>${data.group.names.length ? `${esc(data.group.names.join(', '))}님이 우리 매장을 볼 수 있어요` : '아직 묶음 관리자가 없어요'}</em></span><strong>${esc(data.group.name)}</strong></button>` : ''}</div>` + (me().top && view ? '<button class="link quiet" id="ren">매장 이름 바꾸기</button>' : '') + many;
+    ${item('staff', '직원', '계정, 권한, 첫 로그인 코드', `${data.staff.length}명`)}${me().top ? `<button class="row" id="peek">${ADMIN_ICON.peek}<span class="l"><b>쌤 화면 보기</b><em>디자이너, 파트너가 보는 화면 그대로</em></span><strong></strong></button>` : ''}${data.group ? `<button class="row" id="grp">${ADMIN_ICON.hq}<span class="l"><b>묶음</b><em>${data.group.names.length ? `${esc(data.group.names.join(', '))}님이 우리 매장을 볼 수 있어요` : '아직 묶음 관리자가 없어요'}</em></span><strong>${esc(data.group.name)}</strong></button>` : ''}</div>` + (me().top && view ? '<button class="link quiet" id="ren">매장 이름 바꾸기</button>' : '') + many;
   if ($('#grp')) $('#grp').onclick = showMyGroup;
+  if ($('#peek')) $('#peek').onclick = askPeek;
   if ($('#ren')) $('#ren').onclick = () => askName('매장 이름 바꾸기', '예: 강남점', data.store, async (name, b) => { const r = await hqAct({ action: 'hqStoreName', shop: view, name }, b); if (r.ok) { closeSheet(); render(); toast('바꿨어요'); } });
   bindTop(); $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 }
@@ -354,7 +358,7 @@ function showBill(b) {
 }
 function drawTodo() {
   const a = objections(), b = noPrices(), c = minus(), d = newLinks();
-  $('#app').innerHTML = subTop('확인할 것') + (newWishes().length + joins().length + asks().length + a.length + b.length + c.length + d.length ? '' : '<div class="empty"><h2>확인할 게 없어요</h2></div>') + joinCards() + (newWishes().length ? `<div class="card"><b>개인 주문 신청 ${newWishes().length}건</b><p class="sub">${esc(newWishes().slice(0, 4).map(w => `${w.name} ${wishName(w)} ${w.n}개`).join(', '))}</p><button class="big tint noaway" id="towish">주문하기로 가기</button></div>` : '') + asks().map(askCard).join('') +
+  $('#app').innerHTML = subTop('확인할 것') + (newWishes().length + joins().length + asks().length + a.length + b.length + c.length + d.length ? '' : '<div class="empty"><h2>확인할 게 없어요</h2></div>') + joinCards() + (newWishes().length ? `<div class="card"><b>개인 주문 신청 ${newWishes().length}건</b><p class="sub">${esc(newWishes().slice(0, 4).map(w => `${w.name} ${wishName(w)} ${w.n}개`).join(', '))}</p><button class="big tint noro" id="towish">주문하기로 가기</button></div>` : '') + asks().map(askCard).join('') +
     a.map(l => `<div class="card"><b>${esc(l[0].userName)}님이 아니라고 했어요</b><p class="sub">${md(l[0].day)} ${esc(l[0].takerName)}님이 대신 꺼냄<br>${esc(itemsText(l))} · ${sumText(l)}</p><button class="big tint noro" data-r="${esc(l[0].id)}">누가 쓴 건지 정하기</button></div>`).join('') +
     (b.length ? `<div class="card"><b>가격이 없는 제품</b><p class="sub">${(me().readonly ? '매장 관리자가 가격을 넣어야 해요.</p>' : '누르면 가격을 넣을 수 있어요.</p>') + b.map(c => `<button class="row" data-p="${esc(c)}" ${me().readonly ? 'disabled' : ''}><b>${esc(nameOf(c))}</b><span class="noro">가격 넣기</span></button>`).join('')}</div>` : '') +
     (c.length ? `<div class="card"><b>장부보다 많이 꺼낸 제품</b><p class="sub">${esc(c.map(p => `${longName(p)} ${p.count}개`).join(', '))}<br>재고 체크에서 처음부터 다시 세어 주세요.</p></div>` : '');

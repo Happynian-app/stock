@@ -42,11 +42,31 @@ async function enterStore(slug) {
   let r; try { r = await load(); } catch { r = { ok: false }; }
   if (view !== slug) return;
   if (!r.ok || data.shop !== slug) { if (data) homeData(); return toast(MSG[r.error] || '불러오지 못했어요. 인터넷을 확인해 주세요'); }
-  history.pushState({ s: 'view' }, ''); billWeek = ''; stockQ = ''; screen = 'admin'; render(); scrollTo(0, 0);
+  history.pushState({ s: 'view' }, ''); billWeek = ''; stockQ = ''; loadDrafts(); screen = 'admin'; render(); scrollTo(0, 0);
 }
 /** 우리 매장으로 돌아온다. 저장해 둔 것을 먼저 보여 주고 새로 받는다 */
-function homeData() { view = ''; priceEdit.clear(); baseEdit.clear(); billWeek = ''; stockQ = ''; const d = store.get('data', null); if (d) { d.tag = ''; setData(d); } }
+function homeData() { view = ''; priceEdit.clear(); baseEdit.clear(); billWeek = ''; stockQ = ''; const d = store.get('data', null); if (d) { d.tag = ''; setData(d); } loadDrafts(); }
 function leaveStore() { homeData(); screen = 'hq'; closeSheet(); render(); scrollTo(0, 0); refresh(); }
+
+/* ---------- 쌤 화면 그대로 보기 (최고 관리자) ---------- */
+let peekBack = null;
+function askPeek() {
+  const l = data.staff.filter(s => !s.admin);
+  openSheet(`<h2>누구 화면을 볼까요?</h2><p class="sub">그 쌤이 보는 화면이 그대로 나와요. 보기만 되고 저장은 안 돼요.</p>${l.map(s => `<button class="row" data-p="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.job || '')}</span></button>`).join('') || '<p class="sub empty">관리자가 아닌 직원이 없어요.</p>'}<div class="stack" style="margin-top:16px"><button class="big soft" id="x">닫기</button></div>`);
+  $('#x').onclick = closeSheet;
+  $$('#sheet [data-p]').forEach(b => b.onclick = () => enterPeek(b.dataset.p));
+}
+async function enterPeek(id) {
+  if (queue.length) return toast('아직 저장 중인 것이 있어요. 잠시 후 다시 해 주세요');
+  $$('#sheet [data-p]').forEach(b => { b.disabled = true; });
+  peekBack = { data, view, basket }; peek = id; view = ''; basket = [];
+  let r; try { r = await load(); } catch { r = { ok: false }; }
+  if (peek !== id) return;
+  if (!r.ok || me().id !== id) { endPeek(); closeSheet(); render(); return toast(MSG[r.error] || '불러오지 못했어요. 인터넷을 확인해 주세요'); }
+  history.pushState({ s: 'peek' }, ''); screen = 'home'; closeSheet(); render(); scrollTo(0, 0);
+}
+function endPeek() { const b = peekBack; peek = ''; peekBack = null; if (!b) return; view = b.view; basket = b.basket; b.data.tag = ''; setData(b.data); }
+function leavePeek() { stopCam(); endPeek(); screen = 'admin'; closeSheet(); render(); scrollTo(0, 0); refresh(); }
 
 /* ---------- 매장 모아보기 ---------- */
 let hq = null;
