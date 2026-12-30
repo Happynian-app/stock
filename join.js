@@ -60,7 +60,7 @@ async function checkJoin(btn) {
 }
 /* ---------- 첫 화면 ---------- */
 /** 앱 아이콘 그림. 배경은 그림 한 장이고, 움직이는 부분만 위에 그린다 */
-const APP = 'HAPPYNIAN 재고 시스템';   // 앱 이름. index.html과 manifest.webmanifest에도 있다
+const APP = 'HAPPYNIAN 재고 시스템';   // 첫 화면 글자. 홈 화면 앱 이름(해피 재고관리)은 index.html과 manifest.webmanifest에 있다
 const SCENE = 'icons/scene.webp?v=art1';   // 앱 버전이 바뀌어도 다시 받지 않는다. 그림을 바꾸면 이 값도 바꾼다
 const scene = () => {
   const line = (d, c, i) => `<path class="${c}" style="--i:${i}" pathLength="1" d="${d}"/>`;
