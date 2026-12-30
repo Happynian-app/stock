@@ -6,7 +6,7 @@ const ordersNow = () => data.orders || [];
 const leftOf = o => o.state === '대기' ? Math.max(0, o.n - o.got) : 0;
 const waiting = () => ordersNow().filter(o => leftOf(o));
 const shortLines = () => waiting().filter(o => o.seen);   // 택배를 받아 확인했는데도 덜 온 것
-const SRC = { W: '약제 주문표', B: '기준재고표', P: '점판 주문표', H: '직접 넣은 주문' };
+const SRC = { A: '앱 주문', W: '약제 주문표', B: '기준재고표', P: '점판 주문표', H: '직접 넣은 주문' };
 const srcName = src => SRC[src[0]] || '주문';
 const orderName = o => o.code ? nameOf(o.code) : o.raw;
 const total = (l, f) => l.reduce((s, x) => s + f(x), 0);
@@ -23,11 +23,11 @@ const missing = l => total(l, v => Math.max(0, v.want - v.n));
 /* ---------- 주문 목록 ---------- */
 function drawInbound() {
   const all = bundles(waiting()), short = shortLines(), done = receipts();
-  $('#app').innerHTML = subTop('택배 입고') +
+  $('#app').innerHTML = subTop('주문과 입고') +
     (recv && !view ? `<div class="card"><b>확인하던 택배가 있어요</b><p class="sub">지금까지 ${total(Object.values(recv.got), n => n) + total(Object.values(recv.hand), n => n)}개 확인했어요.</p>
       <div class="two"><button class="big soft" id="drop">지우기</button><button class="big" id="go">이어서 하기</button></div></div>`
-      : `<div class="hero"><p class="sub">아직 안 온 제품</p><p class="num">${total(waiting(), leftOf)}<small>개</small></p>${all.length ? '<button class="big noaway" id="start">택배 받기</button>' : '<p class="sub">주문을 먼저 가져오면 온 수량과 맞춰 볼 수 있어요.</p>'}</div>`) +
-    `<button class="big ${all.length || recv ? 'soft' : ''} noaway" id="add">주문 가져오기</button>` +
+      : `<div class="hero"><p class="sub">아직 안 온 제품</p><p class="num">${total(waiting(), leftOf)}<small>개</small></p>${all.length ? '<button class="big noaway" id="start">택배 받기</button>' : '<p class="sub">주문하면 여기에 쌓이고, 택배가 오면 온 수량과 맞춰 볼 수 있어요.</p>'}</div>`) +
+    `<button class="big ${all.length || recv ? 'tint' : ''} noaway" id="mk">주문하기${newWishes().length ? ` · 개인 신청 ${newWishes().length}건` : ''}</button><button class="big soft noaway" id="add" style="margin-top:10px">${data.shop === 'flagship' ? '시트 주문 가져오기' : '이미 한 주문 직접 넣기'}</button>` +
     (short.length ? `<p class="sec">덜 온 제품</p><div class="card"><b>${short.length}종 ${total(short, leftOf)}개가 덜 왔어요</b><p class="sub">${esc(short.slice(0, 4).map(o => `${orderName(o)} ${leftOf(o)}개`).join(', '))}${short.length > 4 ? ` 외 ${short.length - 4}종` : ''}</p><button class="big tint" id="short">확인하고 거래처에 알리기</button></div>` : '') +
     bySrc(all).map(l => `<p class="sec">${md(l[0].day)} ${srcName(l[0].src)}</p><div class="list">` + l.map(b => {
       const n = total(b.lines, leftOf);
@@ -39,17 +39,19 @@ function drawInbound() {
   if ($('#go')) $('#go').onclick = () => go('recv');
   if ($('#drop')) $('#drop').onclick = e => sure(e.target, '정말 지울까요?', () => { recv = null; saveRecv(); render(); });
   if ($('#short')) $('#short').onclick = showShort;
-  $('#add').onclick = askSource;
+  $('#add').onclick = data.shop === 'flagship' ? askSource : askHand;   // 주문표 시트는 플래그십에만 있다
+  $('#mk').onclick = () => go('order');
   $$('[data-b]').forEach(x => x.onclick = () => showBundle(x.dataset.b));
   $$('[data-v]').forEach(x => x.onclick = () => showReceipt(x.dataset.v));
 }
 function showBundle(key) {
   const b = bundles(waiting()).find(x => x.key === key); if (!b) return closeSheet();
   openSheet(`<h2>${md(b.day)} ${esc(b.group)}</h2><p class="sub">${srcName(b.src)} · ${b.lines.length}종 ${total(b.lines, leftOf)}개를 기다려요</p>
-    ${b.lines.map(o => `<div class="row"><span class="l"><b>${esc(orderName(o))}</b><em>${o.who ? esc(o.who) : ''}${o.code ? '' : `${o.who ? ' · ' : ''}제품을 아직 안 골랐어요`}</em></span><strong>${o.got ? `${o.got} / ${o.n}` : o.n}개</strong></div>`).join('')}
-    <div class="stack" style="margin-top:16px"><button class="big soft" id="x">닫기</button><button class="big warn noaway" id="del">이 주문은 이미 받았어요. 목록에서 빼기</button></div>`);
+    ${b.lines.map(o => `<div class="row"><span class="l"><b>${esc(orderName(o))}</b><em>${o.who ? esc(o.who) : ''}${o.staff ? ' 개인 주문' : ''}${o.code ? '' : `${o.who ? ' · ' : ''}제품을 아직 안 골랐어요`}</em></span><strong>${o.got ? `${o.got} / ${o.n}` : o.n}개</strong></div>`).join('')}
+    <div class="stack" style="margin-top:16px">${b.src[0] === 'A' ? '<button class="big tint" id="send">거래처 문구 보기</button>' : ''}<button class="big soft" id="x">닫기</button><button class="big warn noaway" id="del">이 주문은 이미 받았어요. 목록에서 빼기</button></div>`);
   $('#x').onclick = closeSheet;
-  $('#del').onclick = e => sure(e.target, '정말 뺄까요?', () => closeLines(b.lines, '취소', e.target, '목록에서 뺐어요'));
+  if ($('#send')) $('#send').onclick = () => showSend(b.src, b.group);
+  $('#del').onclick = e => sure(e.target, b.lines.some(o => o.staff) ? '쌤 개인 주문도 빠져요. 정말 뺄까요?' : '정말 뺄까요?', () => closeLines(b.lines, '취소', e.target, '목록에서 뺐어요'));
 }
 async function closeLines(list, state, btn, msg) {
   const r = await act({ action: 'orderClose', lines: list.map(o => o.id), state }, btn);
@@ -164,11 +166,16 @@ function recvRows() {
   const m = new Map();
   recvLines().forEach(o => {
     const k = o.code || '#' + o.id, x = m.get(k) || { key: k, code: o.code, id: o.id, name: orderName(o), want: 0, who: [] };
-    x.want += leftOf(o); if (o.who) x.who.push(o.who); m.set(k, x);
+    x.want += leftOf(o); if (o.staff) x.who.push(`${o.who} 개인 주문 ${leftOf(o)}개`); else if (o.who) x.who.push(o.who); m.set(k, x);
   });
   Object.keys(recv.got).forEach(c => { if (!m.has(c)) m.set(c, { key: c, code: c, name: nameOf(c), want: 0, who: [], extra: true }); });
   m.forEach(x => { x.n = x.code ? recv.got[x.code] || 0 : recv.hand[x.id] || 0; });
   return [...m.values()];
+}
+/** 온 것 중 쌤 개인 몫. 서버와 같이 개인 주문을 먼저, 오래된 것부터 채운다 */
+function ownShare(list, got) {
+  const left = { ...got };
+  return list.filter(o => o.staff && o.code).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0).map(o => { const n = Math.min(leftOf(o), left[o.code] || 0); left[o.code] = (left[o.code] || 0) - n; return { o, n }; }).filter(x => x.n);
 }
 const rowState = x => x.extra ? 'amber' : x.n === x.want ? 'ok' : x.n > x.want ? 'amber' : '';
 function drawRecv() {
@@ -250,10 +257,11 @@ function pickLine(id) {
 }
 function askFinish() {
   document.activeElement?.blur?.();
-  const all = recvRows(), short = all.filter(x => x.n < x.want), over = all.filter(x => !x.extra && x.n > x.want), extra = all.filter(x => x.extra), n = total(all, x => x.n);
+  const all = recvRows(), short = all.filter(x => x.n < x.want), over = all.filter(x => !x.extra && x.n > x.want), extra = all.filter(x => x.extra), n = total(all, x => x.n), own = ownShare(recvLines(), recv.got);
   const part = (t, l, f, c) => l.length ? `<p class="gap">${t}</p>${l.map(x => `<div class="row"><span class="l"><b>${esc(x.name)}</b><em>${x.extra ? '주문에 없음' : `주문 ${x.want}개, 온 것 ${x.n}개`}</em></span><strong class="${c}">${f(x)}</strong></div>`).join('')}` : '';
   openSheet(`<h2>${!short.length && !over.length && !extra.length ? '주문과 딱 맞아요' : '주문과 다른 것이 있어요'}</h2><p class="sub">모두 ${n}개 확인했어요.${short.length ? ' 덜 온 제품은 계속 기다리는 것으로 남아요.' : ''}</p>
     ${part('덜 왔어요', short, x => `${x.want - x.n}개 부족`, 'red')}${part('더 왔어요', over, x => `${x.n - x.want}개 많음`, 'amber')}${part('주문에 없어요', extra, x => `${x.n}개`, 'amber')}
+    ${own.length ? `<p class="gap">쌤에게 줄 것 (매장 재고에 넣지 마세요)</p>${own.map(x => `<div class="row"><span class="l"><b>${esc(x.o.who)}</b><em>${esc(orderName(x.o))}</em></span><strong>${x.n}개</strong></div>`).join('')}<p class="fine">저장하면 이번 주 그 쌤 정산에 들어가고, 쌤 화면에 도착했다고 나와요.</p>` : ''}
     <div class="stack" style="margin-top:16px"><button class="big" id="ok">이대로 저장하기</button><button class="big soft" id="x">더 찍기</button></div>`);
   $('#x').onclick = closeSheet;
   $('#ok').onclick = () => {
@@ -268,9 +276,11 @@ function applyReceive(j) {
   const left = {}; j.items.forEach(x => { left[x.code] = (left[x.code] || 0) + x.n; });
   const add = v => data.recvs.push({ at: '방금', day: data.today, id: j.id, line: '', code: '', raw: '', want: 0, who: me().name, ...v });
   data.orders ??= []; data.recvs ??= [];
+  const own = ownShare(data.orders.filter(o => j.lines.includes(o.id)), left);
   j.items.forEach(x => { const p = products.find(y => y.code === x.code); if (p && p.count !== null) p.count += x.n; });
+  own.forEach(({ o, n }) => { const p = products.find(y => y.code === o.code); if (p && p.count !== null) p.count -= n; });
   j.links.forEach(l => { const p = products.find(y => y.code === l.code); if (!p || findBarcode(l.bc)) return; if (l.packQty) { p.pack = l.bc; p.packQty = l.packQty; } else p.units.push(l.bc); });
-  data.orders.filter(o => j.lines.includes(o.id)).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0).forEach(o => {
+  data.orders.filter(o => j.lines.includes(o.id)).sort((a, b) => !a.staff - !b.staff || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).forEach(o => {
     const want = Math.max(0, o.n - o.got), n = o.code ? Math.min(want, left[o.code] || 0) : j.hand.find(h => h.line === o.id)?.n || 0;
     if (o.code) left[o.code] = (left[o.code] || 0) - n;
     o.got += n; o.seen = true; add({ line: o.id, code: o.code, raw: o.raw, want, n, kind: '주문' });

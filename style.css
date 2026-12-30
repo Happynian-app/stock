@@ -239,3 +239,4 @@ p.empty{padding:48px 0}
 #splash .eyes ellipse{animation-duration:1.4s}#splash .laser,#splash .beam,#splash .lens,#splash .heart{animation-duration:1.2s}#splash .spark{animation-duration:1.4s}
 #splash .tick{animation-duration:3s;animation-delay:calc(.15s + var(--i)*.22s)}
 @media (prefers-reduced-motion:reduce){.laser,.beam,.lens{opacity:0}.glow{opacity:.15}}
+.ordertext{background:var(--card);border-radius:14px;padding:14px 16px;user-select:text;-webkit-user-select:text}

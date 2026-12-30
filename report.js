@@ -50,7 +50,7 @@ function paintMine(r) {
   const of = k => r.outs.filter(o => o.kind === k), last = monthName(addMonth(r.month, -1)), none = blank(r.outs);
   const goods = goodsOf(r.outs);
   const line = (k, h, d) => `<div class="row" data-m="${k}"><span class="l"><b>${h}</b><em>${pieces(of(k))}개 · ${d}</em></span><strong>${won(money(of(k)))}</strong></div>`;
-  const day = o => `<div class="row"><span class="l"><b>${esc(nameOf(o.code))} <i>${o.n}개</i></b><em>${md(o.day)}${o.kind === '주문분' ? ' · 미리 주문한 제품' : ''}${o.taker ? ` · ${esc(o.taker)}님이 대신 꺼냄` : ''}</em></span><strong>${o.price === null ? '가격 없음' : won(o.price * o.n)}</strong></div>`;
+  const day = o => `<div class="row"><span class="l"><b>${esc(nameOf(o.code))} <i>${o.n}개</i></b><em>${md(o.day)}${o.order ? ' · 개인 주문 도착' : ''}${o.kind === '주문분' ? ' · 미리 주문한 제품' : ''}${o.taker ? ` · ${esc(o.taker)}님이 대신 꺼냄` : ''}</em></span><strong>${o.price === null ? '가격 없음' : won(o.price * o.n)}</strong></div>`;
   $('#rep').innerHTML = `<div class="hero"><p class="sub">내가 쓴 약제 금액</p><p class="num">${won(money(r.outs))}</p><p class="sub">${r.prev ? `${last} 전체 ${won(r.prev)}` : `${last} 기록 없음`}${none ? `<br><span class="amber">가격 없는 제품 ${none}개는 빠져 있어요</span>` : ''}</p></div>
     <p class="sec">나눠 보기</p><div class="list">${line('구매', '매장에서 산 제품', '매장에 입금하는 금액')}${line('주문분', '미리 주문한 제품', '내 정산에는 0원')}</div>
     ${sortBox(r.outs)}

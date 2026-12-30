@@ -38,14 +38,14 @@ function drawPrices() {
 async function enterStore(slug) {
   if (queue.length) return toast('아직 저장 중인 것이 있어요. 잠시 후 다시 해 주세요');
   if (hq?.stores.find(s => s.slug === slug)?.home) return history.back();
-  view = slug; data.tag = ''; priceEdit.clear();
+  view = slug; data.tag = ''; priceEdit.clear(); baseEdit.clear();
   let r; try { r = await load(); } catch { r = { ok: false }; }
   if (view !== slug) return;
   if (!r.ok || data.shop !== slug) { if (data) homeData(); return toast(MSG[r.error] || '불러오지 못했어요. 인터넷을 확인해 주세요'); }
   history.pushState({ s: 'view' }, ''); billWeek = ''; stockQ = ''; screen = 'admin'; render(); scrollTo(0, 0);
 }
 /** 우리 매장으로 돌아온다. 저장해 둔 것을 먼저 보여 주고 새로 받는다 */
-function homeData() { view = ''; priceEdit.clear(); billWeek = ''; stockQ = ''; const d = store.get('data', null); if (d) { d.tag = ''; setData(d); } }
+function homeData() { view = ''; priceEdit.clear(); baseEdit.clear(); billWeek = ''; stockQ = ''; const d = store.get('data', null); if (d) { d.tag = ''; setData(d); } }
 function leaveStore() { homeData(); screen = 'hq'; closeSheet(); render(); scrollTo(0, 0); refresh(); }
 
 /* ---------- 매장 모아보기 ---------- */
