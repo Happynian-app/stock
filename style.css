@@ -189,7 +189,7 @@ p.empty{padding:48px 0}
 .awaybar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -20px;padding:6px 20px;background:var(--accent);color:var(--on);font-size:15px;position:sticky;top:0;z-index:4}
 .awaybar button{min-height:44px;padding:0 4px;font-weight:600;white-space:nowrap}
 .away .find{top:56px}
-.away .noaway,.ro .noro{display:none}
+.ro .noro{display:none}
 .gh{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .gh em{display:block;font-weight:400}.gh .link{background:none;padding:0 4px}
 .row.pr input{width:112px;height:48px;border:0;border-radius:12px;background:var(--card);text-align:right;padding:0 12px;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -232,10 +232,16 @@ p.empty{padding:48px 0}
 @keyframes beam{0%,70%,100%{opacity:0}15%,50%{opacity:.32}}
 @keyframes laser{0%{transform:none;opacity:0}12%{opacity:.9}50%{transform:translate(-11px,62px);opacity:.9}62%,100%{transform:translate(-11px,62px);opacity:0}}
 /* 앱 켤 때 잠깐 */
-#splash{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:var(--bg);transition:opacity .2s}
-#splash .scene{width:min(78vw,340px);height:auto;aspect-ratio:1;min-height:0;max-height:none;border-radius:28px;animation:none;opacity:0}#splash.on .scene{opacity:1}
-#splash b{font-size:22px}#splash.bye{opacity:0;pointer-events:none}
-#splash:not(.on) *{animation-play-state:paused}
-#splash .eyes ellipse{animation-duration:1.4s}#splash .laser,#splash .beam,#splash .lens,#splash .heart{animation-duration:1.2s}#splash .spark{animation-duration:1.4s}
-#splash .tick{animation-duration:3s;animation-delay:calc(.15s + var(--i)*.22s)}
+#splash{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:var(--bg);transition:opacity .35s .25s ease-out}
+#splash .scene{width:min(78vw,340px);height:auto;aspect-ratio:1;min-height:0;max-height:none;border-radius:28px;animation:none;opacity:0;transform:translateY(18px) scale(.94);transition:opacity .6s ease-out,transform .7s cubic-bezier(.2,.8,.2,1)}#splash.on .scene{opacity:1;transform:none}
+#splash.bye .scene{opacity:0;transform:translateY(-24px) scale(.98);transition:opacity .32s ease-in,transform .32s ease-in}#splash.bye b{animation:leave .28s ease-in both}
+@keyframes leave{to{opacity:0;transform:translateY(-16px)}}
+body:has(#splash.bye) #app.arrive{animation-delay:.22s}
+#app.arrive{animation:arrive .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes arrive{from{opacity:0;transform:translateY(22px)}}
+#splash b{font-size:22px;animation:arrive .6s .1s ease-out both}#splash.bye{opacity:0;pointer-events:none}
+#splash:not(.on) .scene *{animation-play-state:paused}
+#splash .eyes ellipse{animation-duration:2.4s}#splash .laser,#splash .beam,#splash .lens{animation-duration:2.2s;animation-delay:.3s}#splash .heart{animation-duration:1.6s}#splash .spark{animation-duration:2.4s}
+#splash .tick{animation-duration:5s;animation-delay:calc(.6s + var(--i)*.35s)}
 @media (prefers-reduced-motion:reduce){.laser,.beam,.lens{opacity:0}.glow{opacity:.15}}
+.ordertext{background:var(--card);border-radius:14px;padding:14px 16px;user-select:text;-webkit-user-select:text}

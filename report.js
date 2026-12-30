@@ -26,7 +26,7 @@ function bindSorts(r) {
   });
 }
 async function loadReport() {
-  const m = repMonth, k = repKey(m), r = await call(screen === 'myrep' ? { action: 'myReport', month: m } : { action: 'report', month: m, ...(view && { view }) });
+  const m = repMonth, k = repKey(m), r = await call(screen === 'myrep' ? { action: 'myReport', month: m, ...(peek && { as: peek }) } : { action: 'report', month: m, ...(view && { view }) });
   if (k !== repKey(repMonth)) return;   // 받는 사이에 달이나 매장을 바꿨다
   if (r.ok) rep = { ...r, key: k };
   return r;
@@ -43,14 +43,14 @@ function drawReport() {
   if (r) return mine ? paintMine(r) : paintReport(r);
   $('#rep').innerHTML = '<p class="sub empty">불러오는 중이에요.</p>';
   const say = t => { if (screen === at && $('#rep .empty')) $('#rep .empty').textContent = t; };
-  loadReport().then(x => { if (!x || screen !== at) return; if (x.ok) { drawReport(); paintSync(); if (view) awayBar(); } else say(MSG[x.error] || MSG.SERVER); }).catch(() => say('연결하지 못했어요. 위의 상태를 눌러 다시 해 주세요.'));
+  loadReport().then(x => { if (!x || screen !== at) return; if (x.ok) { drawReport(); paintSync(); awayBar(); } else say(MSG[x.error] || MSG.SERVER); }).catch(() => say('연결하지 못했어요. 위의 상태를 눌러 다시 해 주세요.'));
 }
 /** 본인 한 달 사용액. 다른 사람과 매장 금액은 서버가 보내지 않는다 */
 function paintMine(r) {
   const of = k => r.outs.filter(o => o.kind === k), last = monthName(addMonth(r.month, -1)), none = blank(r.outs);
   const goods = goodsOf(r.outs);
   const line = (k, h, d) => `<div class="row" data-m="${k}"><span class="l"><b>${h}</b><em>${pieces(of(k))}개 · ${d}</em></span><strong>${won(money(of(k)))}</strong></div>`;
-  const day = o => `<div class="row"><span class="l"><b>${esc(nameOf(o.code))} <i>${o.n}개</i></b><em>${md(o.day)}${o.kind === '주문분' ? ' · 미리 주문한 제품' : ''}${o.taker ? ` · ${esc(o.taker)}님이 대신 꺼냄` : ''}</em></span><strong>${o.price === null ? '가격 없음' : won(o.price * o.n)}</strong></div>`;
+  const day = o => `<div class="row"><span class="l"><b>${esc(nameOf(o.code))} <i>${o.n}개</i></b><em>${md(o.day)}${o.order ? ' · 개인 주문 도착' : ''}${o.kind === '주문분' ? ' · 미리 주문한 제품' : ''}${o.taker ? ` · ${esc(o.taker)}님이 대신 꺼냄` : ''}</em></span><strong>${o.price === null ? '가격 없음' : won(o.price * o.n)}</strong></div>`;
   $('#rep').innerHTML = `<div class="hero"><p class="sub">내가 쓴 약제 금액</p><p class="num">${won(money(r.outs))}</p><p class="sub">${r.prev ? `${last} 전체 ${won(r.prev)}` : `${last} 기록 없음`}${none ? `<br><span class="amber">가격 없는 제품 ${none}개는 빠져 있어요</span>` : ''}</p></div>
     <p class="sec">나눠 보기</p><div class="list">${line('구매', '매장에서 산 제품', '매장에 입금하는 금액')}${line('주문분', '미리 주문한 제품', '내 정산에는 0원')}</div>
     ${sortBox(r.outs)}

@@ -28,6 +28,8 @@ let queue = store.get('queue', []);     // 아직 서버에 저장되지 않은 
 let issues = store.get('issues', []);   // 저장이 거절돼 사람이 봐야 하는 것
 let screen = 'login', line = null, offline = false, seq = 0;
 let view = '';                          // 다른 매장을 보는 중이면 그 매장의 주소 이름. 앱을 다시 열면 우리 매장으로 돌아온다
+let peek = '';                          // 최고 관리자가 쌤 화면을 그대로 보는 중이면 그 쌤의 번호. 저장은 안 된다
+const slot = k => view ? `${k}:${view}` : k;   // 폰에 남기는 하던 일은 매장마다 따로
 const me = () => data.me;
 
 /* ---------- 서버 ---------- */
@@ -37,12 +39,12 @@ const MSG = {
   LOGIN: '다시 로그인해 주세요.', ADMIN: '관리자만 할 수 있어요.', BUSY: '잠시 후 다시 해 주세요.', SERVER: '저장하지 못했어요. 잠시 후 다시 해 주세요.',
   HAS_PACK: '이 제품에는 상자 바코드가 이미 있어요.', NO_PRODUCT: '제품을 찾을 수 없어요.', NOT_FOUND: '기록을 찾을 수 없어요.',
   BAD_INPUT: '입력한 내용이 올바르지 않아요.', TOO_LATE: '이미 확정됐어요. 고치려면 관리자에게 말해 주세요.', PAID: '입금 확인이 끝난 주예요. 고치려면 관리자가 입금 확인을 먼저 풀어야 해요.',
-  WEEK_OPEN: '이번 주는 일요일이 지나야 확인할 수 있어요.', CHANGED: '그 사이 금액이 바뀌었어요. 다시 확인해 주세요.', NO_PRICE: '가격이 없는 제품이 있어요. 가격을 먼저 넣어 주세요.',
+  WEEK_OPEN: '이번 주는 일요일이 지나야 확인할 수 있어요.', CHANGED: '그 사이 내용이 바뀌었어요. 다시 확인해 주세요.', PICK_FIRST: '목록에 없는 이름으로 신청한 개인 주문이 있어요. 어떤 제품인지 먼저 골라 주세요.', WISH_FULL: '확인을 기다리는 신청이 너무 많아요. 관리자에게 알려 주세요.', NO_PRICE: '가격이 없는 제품이 있어요. 가격을 먼저 넣어 주세요.',
   SAME_NAME: '같은 이름이 이미 있어요. 구분되게 적어 주세요.', LAST_ADMIN: '관리자가 한 명은 있어야 해요.', SELF: '본인은 뺄 수 없어요.',
   TOP_ONLY: '최고 관리자만 할 수 있어요.', LAST_TOP: '최고 관리자가 한 명은 있어야 해요.', NOT_JOINED: '첫 로그인을 마친 분만 정할 수 있어요.', SAME_SLUG: '이미 쓰는 영문 이름이에요. 다르게 적어 주세요.',
   NO_INVITE: '초대 링크가 바뀌었어요. 매장 관리자에게 새 링크를 받아 주세요.', HAS_NAME: '이미 가입한 이름이에요. 같은 이름이 있으면 구분되게 적어 주세요.', WAIT_NAME: '같은 이름으로 먼저 신청한 분이 있어요. 본인이면 그때 정한 비밀번호를 넣고, 아니면 이름을 구분되게 적어 주세요.',
   WAIT: '아직 관리자가 승인하지 않았어요. 관리자에게 알려 주세요.', JOIN_FULL: '신청이 너무 많이 쌓였어요. 관리자에게 알려 주세요.', NO_JOIN: '신청을 찾을 수 없어요.', ADMIN_NAME: '관리자로 정해 둔 이름이에요. 직원 화면의 첫 로그인 코드로 로그인하게 해 주세요.',
-  IN_GROUP: '이미 다른 묶음에 들어 있는 매장이에요.', NO_VIEW: '이 매장을 볼 권한이 없어요.', VIEW_ONLY: '다른 매장에서는 할 수 없는 일이에요.',
+  IN_GROUP: '이미 다른 묶음에 들어 있는 매장이에요.', NO_VIEW: '이 매장을 볼 권한이 없어요.', PEEK: '미리보기라서 저장하지 않았어요.', VIEW_ONLY: '다른 매장에서는 할 수 없는 일이에요.',
   NO_STORE: '매장 코드가 맞지 않아요. 관리자에게 받은 링크로 다시 열어 주세요.', NO_ORDER_SHEET: '이 매장은 주문표가 연결돼 있지 않아요. 직접 넣기를 써 주세요.',
   NO_SHEET: '주문표 시트를 열지 못했어요. 시트가 지워졌거나 권한이 바뀌었는지 확인해 주세요.'
 };
@@ -61,10 +63,11 @@ async function call(body) {
 }
 function setData(r) { data = r; products = r.products; }
 async function load() {
-  const at = seq, v = view, r = await call({ action: 'boot', ...(v && { view: v }), ...(data?.tag && { have: data.tag }) });
-  if (v !== view) return r;   // 받는 사이에 다른 매장으로 옮겼다
+  const at = seq, v = view, w = peek, r = await call({ action: 'boot', ...(w ? { as: w } : v && { view: v }), ...(data?.tag && { have: data.tag }) });
+  if (v !== view || w !== peek) return r;   // 받는 사이에 다른 매장으로 옮겼다
   if (!r.ok) {
     if (r.error === 'LOGIN') signOut(MSG.LOGIN);
+    if (r.error === 'NOT_FOUND' && w && data?.me.id === w) leavePeek();   // 보는 중에 그만둔 직원이 됐다
     if (r.error === 'NO_VIEW' && v && data?.shop === v) { toast(MSG.NO_VIEW); hq = null; leaveStore(); }   // 보는 중에 권한이 빠졌다
     return r;
   }
@@ -73,13 +76,14 @@ async function load() {
   // 받는 사이에 새로 찍은 것이 있거나 보내는 중이면 화면 쪽이 더 최신이다
   if (!data || (at === seq && !queue.length)) {
     const fresh = !data;
-    setData(r); if (!v) { store.set('data', r); store.set('shopName', r.store); }
+    setData(r); if (!v && !w) { store.set('data', r); store.set('shopName', r.store); }
     if (fresh) queue.forEach(applyLocal);
   }
   return r;
 }
 /** 결과를 바로 알아야 하는 관리 작업. 성공하면 새로 불러온다 */
 async function act(job, btn) {
+  if (peek) { toast(MSG.PEEK); return { ok: false, error: 'PEEK' }; }
   const t = btn && btn.textContent;
   if (btn) { btn.disabled = true; btn.textContent = '저장하는 중'; }
   let r;
@@ -91,7 +95,11 @@ async function act(job, btn) {
 }
 
 /* ---------- 보내기 대기줄 ---------- */
-function push(job) { seq++; queue.push(job); store.set('queue', queue); applyLocal(job); pump(); }
+function push(job) {
+  if (peek) return void setTimeout(() => toast(MSG.PEEK));
+  if (view) job.view = view;
+  seq++; queue.push(job); store.set('queue', queue); applyLocal(job); pump();
+}
 let pumping = false;
 async function pump() {
   if (pumping || !token) return;
@@ -129,6 +137,7 @@ function setState(o, state) {
   if (was && !billed(o) && data.bills.some(b => b.week === o.week && b.staff === o.user)) bill(o.week, o.user, o.userName, -(o.price ?? p?.price ?? 0) * o.n);
 }
 function applyLocal(j) {
+  if ((j.view || '') !== view) return;   // 다른 매장에서 저장한 것
   data.tag = '';   // 화면에서 먼저 바꿨으니 다음에는 전체를 다시 받는다
   const p = products.find(x => x.code === j.code);
   if (j.action === 'take') {
@@ -243,7 +252,7 @@ async function checkVersion() {
 }
 /** 하던 일이 없을 때만 바꾼다. 바꿨으면 true */
 function swapVersion() {
-  if (!newer || queue.length || basket.length || priceEdit.size || ['scan', 'take', 'recv'].includes(screen) || !$('#sheet').hidden || document.activeElement?.tagName === 'INPUT') return false;
+  if (!newer || queue.length || basket.length || priceEdit.size || baseEdit.size || ['scan', 'take', 'recv'].includes(screen) || !$('#sheet').hidden || document.activeElement?.tagName === 'INPUT') return false;
   try { if (sessionStorage.getItem(KEEP + 'swap') === newer) return false; sessionStorage.setItem(KEEP + 'swap', newer); } catch { return false; }   // 같은 버전으로 두 번 바꾸지 않는다
   try { sessionStorage.setItem('bc.updated', '1'); } catch { /* 없어도 된다 */ }
   location.replace(location.pathname + '?v=' + newer);

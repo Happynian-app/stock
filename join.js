@@ -60,6 +60,7 @@ async function checkJoin(btn) {
 }
 /* ---------- 첫 화면 ---------- */
 /** 앱 아이콘 그림. 배경은 그림 한 장이고, 움직이는 부분만 위에 그린다 */
+const APP = 'HAPPYNIAN 재고 시스템';   // 앱 이름. index.html과 manifest.webmanifest에도 있다
 const SCENE = 'icons/scene.webp?v=art1';   // 앱 버전이 바뀌어도 다시 받지 않는다. 그림을 바꾸면 이 값도 바꾼다
 const scene = () => {
   const line = (d, c, i) => `<path class="${c}" style="--i:${i}" pathLength="1" d="${d}"/>`;
@@ -77,21 +78,24 @@ const scene = () => {
 function drawLanding() {
   const join = store.get('join', '');
   screen = 'landing'; $('#app').className = 'landing'; $('#tabs').hidden = true;
-  $('#app').innerHTML = `${scene()}<div class="hello"><h1>${esc(shopName())} 재고</h1><p class="sub">찍으면 끝나는 재고 관리</p>
+  $('#app').innerHTML = `${scene()}<div class="hello"><h1>${APP}</h1><p class="sub">찍으면 끝나는 재고 관리</p>
     <div class="stack"><button class="big" id="go">${join ? '가입 신청하기' : '로그인'}</button>${join ? '<button class="big soft" id="have">이미 가입했어요</button>' : ''}</div></div>`;
-  $('#go').onclick = () => join ? drawJoin() : drawLogin();
-  if (join) $('#have').onclick = () => drawLogin();
+  $('#go').onclick = () => { if (join) drawJoin(); else drawLogin(); arrive(); };
+  if (join) $('#have').onclick = () => { drawLogin(); arrive(); };
 }
-/** 로그인된 폰에서 앱을 켤 때 1초쯤 덮어 보여 준다. 홈은 그 뒤에서 그대로 열리고, 누르면 바로 넘어간다 */
+/** 첫 화면이나 로그인에서 넘어온 화면이 아래에서 부드럽게 올라온다 */
+function arrive() { const a = $('#app'); a.classList.remove('arrive'); void a.offsetWidth; a.classList.add('arrive'); setTimeout(() => a.classList.remove('arrive'), 950); }
+/** 로그인된 폰에서 앱을 켤 때 2.5초쯤 덮어 보여 준다. 홈은 그 뒤에서 그대로 열리고, 누르면 바로 넘어간다 */
+const SPLASH = 2000;   // 그림이 다 보이고 나서 넘어가기 시작할 때까지 (ms). 그림이 먼저 사라지고 홈이 올라오는 데 0.6초가 더 걸린다
 function splash() {
   const skip = sessionStorage.getItem('bc.updated'); sessionStorage.removeItem('bc.updated');   // 새 버전으로 스스로 바뀐 때는 건너뛴다
   if (skip || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const el = document.createElement('div'), end = () => { el.classList.add('bye'); setTimeout(() => el.remove(), 220); };
-  el.id = 'splash'; el.innerHTML = `${scene()}<b>${esc(shopName())} 재고</b>`; el.onclick = () => el.remove();
+  const el = document.createElement('div'), end = () => { if (el.classList.contains('bye')) return; el.classList.add('bye'); arrive(); setTimeout(() => el.remove(), 620); };
+  el.id = 'splash'; el.innerHTML = `${scene()}<b>${APP}</b>`; el.onclick = end;
   document.body.append(el);
   // 그림이 늦게 오면 기다리지 않는다
-  const im = new Image(), late = setTimeout(end, 700); im.onerror = () => { clearTimeout(late); el.remove(); };
-  im.onload = () => { if (!el.isConnected || el.classList.contains('bye')) return; clearTimeout(late); el.classList.add('on'); setTimeout(end, 850); };
+  const im = new Image(), late = setTimeout(end, 900); im.onerror = () => { clearTimeout(late); el.remove(); };
+  im.onload = () => { if (!el.isConnected || el.classList.contains('bye')) return; clearTimeout(late); void el.offsetWidth; el.classList.add('on'); setTimeout(end, SPLASH); };
   im.src = SCENE;
 }
 /** 로그인하지 않은 폰에서 먼저 보여 줄 화면 */
