@@ -99,7 +99,7 @@ async function enter(name, t) {
   let r; try { r = await load(); } catch { r = null; }
   if (!r) return drawLogin('연결하지 못했어요. 다시 해 주세요.');
   if (!r.ok) return data || drawLogin(MSG[r.error] || MSG.SERVER);
-  screen = 'home'; render(); pump();
+  screen = 'home'; render(); if (!$('#splash')) arrive(); pump();
 }
 
 /* ---------- 홈 ---------- */
