@@ -239,6 +239,9 @@ function choose(bc, first, fn, more) {
   $('#x').onclick = closeSheet;
 }
 
+/* 아이폰 사파리는 화면 설정만으로는 확대가 안 막힌다 */
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+
 /* ---------- 새 버전으로 바꾸기 ---------- */
 const VERSION = new URL(document.querySelector('script[src^="core.js"]').src).searchParams.get('v') || '';
 let newer = '';   // 올라와 있는 더 새로운 버전
