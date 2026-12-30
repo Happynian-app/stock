@@ -245,3 +245,15 @@ body:has(#splash.bye) #app.arrive{animation-delay:.22s}
 #splash .tick{animation-duration:5s;animation-delay:calc(.6s + var(--i)*.35s)}
 @media (prefers-reduced-motion:reduce){.laser,.beam,.lens{opacity:0}.glow{opacity:.15}}
 .ordertext{background:var(--card);border-radius:14px;padding:14px 16px;user-select:text;-webkit-user-select:text}
+/* 직원 아이콘 */
+.face{display:inline-flex;flex:none;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-style:normal;font-weight:600;font-size:17px;line-height:1;overflow:hidden}
+.face img{width:100%;height:100%;object-fit:cover}
+.row .face+b,.row .face+.l{flex:1;min-width:0}
+.row .face{margin-right:-4px}
+.chip .face{width:28px;height:28px;font-size:14px;margin:-4px 8px -4px -6px;vertical-align:middle}
+.mine{display:flex;align-items:center;gap:10px;min-height:48px;padding:0}
+.facebig{text-align:center;margin:0 0 16px}
+.facebig .face{width:84px;height:84px;font-size:40px}
+.icons{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.icons button{height:52px;border-radius:14px;background:var(--card);font-size:26px;line-height:1}
+.icons [aria-pressed=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
