@@ -9,14 +9,14 @@ const TABS = [
   ['mine', '내 정산', icon('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')],
   ['admin', '관리', icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>')]
 ];
-const DRAW = { home: drawHome, stock: drawStock, mine: drawMine, admin: drawAdmin, take: drawTake, check: drawCheck, scan: drawScan, bills: drawBills, todo: drawTodo, staff: drawStaff, inbound: drawInbound, recv: drawRecv, prices: drawPrices, hq: drawHq, report: drawReport, myrep: drawReport, wish: drawWish, order: drawOrder, bases: drawBases };
-const PARENT = { take: 'home', check: 'admin', scan: 'check', bills: 'admin', todo: 'admin', staff: 'admin', inbound: 'admin', recv: 'inbound', prices: 'admin', hq: 'admin', report: 'admin', myrep: 'mine', wish: 'home', order: 'inbound', bases: 'admin' };
+const DRAW = { home: drawHome, stock: drawStock, mine: drawMine, admin: drawAdmin, take: drawTake, check: drawCheck, scan: drawScan, bills: drawBills, todo: drawTodo, staff: drawStaff, inbound: drawInbound, recv: drawRecv, prices: drawPrices, hq: drawHq, report: drawReport, myrep: drawReport, shopuse: drawReport, wish: drawWish, order: drawOrder, bases: drawBases };
+const PARENT = { take: 'home', check: 'admin', scan: 'check', bills: 'admin', todo: 'admin', staff: 'admin', inbound: 'admin', recv: 'inbound', prices: 'admin', hq: 'admin', report: 'admin', shopuse: 'admin', myrep: 'mine', wish: 'home', order: 'inbound', bases: 'admin' };
 const isTab = s => !PARENT[s];
 const boss = () => me().admin || me().hq;   // 관리 탭이 보이는 사람
 function render() {
   if (swapVersion()) return;
   if (!data) return drawLogin();
-  if (['check', 'scan', 'bills', 'todo', 'staff', 'inbound', 'recv', 'prices', 'report', 'order', 'bases'].includes(screen) && !me().admin || screen === 'admin' && !boss() || screen === 'hq' && !me().hq) screen = 'home';
+  if (['check', 'scan', 'bills', 'todo', 'staff', 'inbound', 'recv', 'prices', 'report', 'shopuse', 'order', 'bases'].includes(screen) && !me().admin || screen === 'admin' && !boss() || screen === 'hq' && !me().hq) screen = 'home';
   if (me().readonly && ['check', 'scan', 'recv', 'order'].includes(screen)) screen = 'admin';   // 보기만 하는 묶음 관리자
   if (view && ['home', 'mine', 'myrep', 'take', 'wish', 'hq'].includes(screen)) screen = 'admin';   // 본인 이름으로 쓰는 화면은 우리 매장에만 있다
   document.body.classList.toggle('away', !!(view || peek)); document.body.classList.toggle('ro', !!me().readonly);
@@ -256,31 +256,6 @@ function askUser() {
   };
 }
 
-/* ---------- 재고 ---------- */
-let stockQ = '', stockF = 'all';
-const low = p => p.count > 0 && p.base > 0 && p.count < p.base;
-function drawStock() {
-  const seen = products.filter(p => p.count !== null);
-  $('#app').innerHTML = top_('재고') + (seen.length ? `<div class="find"><label class="f"><input id="q" type="search" autocomplete="off" placeholder="제품 이름이나 호수" aria-label="재고 찾기" value="${esc(stockQ)}"></label>
-    <div class="seg three">${[['all', '전체'], ['low', '부족'], ['out', '품절']].map(([k, t]) => `<button data-f="${k}" aria-pressed="${k === stockF}">${t}<i></i></button>`).join('')}</div></div><div id="list"></div>`
-    : `<div class="empty"><h2>아직 센 재고가 없어요</h2><p class="sub">${me().admin ? '관리에서 재고 체크를 시작해 주세요.' : '관리자가 재고를 세면 여기에 보여요.'}</p></div>`);
-  bindTop();
-  if (!seen.length) return;
-  const show = () => {
-    const hit = search(stockQ, seen), is = { all: () => true, low, out: p => p.count <= 0 }, m = new Map();
-    $$('[data-f]').forEach(b => { $('i', b).textContent = hit.filter(is[b.dataset.f]).length; });
-    hit.filter(is[stockF]).forEach(p => { const k = lineKey(p); if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
-    const tap = me().admin && !me().readonly, tag = tap ? 'button' : 'div';
-    const row = p => `<${tag} class="row"${tap ? ` data-e="${esc(p.code)}"` : ''}><span class="l"><b>${esc(full(p))}</b><em>${p.price === null ? '가격 확인 중' : won(p.price)}</em></span>
-      <span class="have">${p.count <= 0 ? '<i class="tag red">품절</i>' : `${low(p) ? '<i class="tag amber">부족</i>' : ''}<strong>${p.count}개</strong>`}${p.base > 0 && p.count < p.base ? `<em>기준 ${p.base}개</em>` : ''}</span></${tag}>`;
-    $('#list').innerHTML = [...m].map(([k, l]) => `<p class="sec">${esc(k)}</p><div class="list">${l.map(row).join('')}</div>`).join('') || '<p class="sub empty">해당하는 제품이 없어요.</p>';
-    $$('[data-e]').forEach(b => b.onclick = () => editProduct(products.find(p => p.code === b.dataset.e)));
-  };
-  $('#q').oninput = e => { stockQ = e.target.value; show(); };
-  $$('[data-f]').forEach(b => b.onclick = () => { stockF = b.dataset.f; $$('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); show(); });
-  show();
-}
-
 /* ---------- 내 정산 ---------- */
 const weekOuts = (staff, w) => groupOuts(data.outs.filter(o => o.week === w && o.user === staff)).reverse();
 const BILL_TAG = { '입금 전': ['red', '입금 전'], '입금 확인했어요': ['green', '입금 확인'] };
@@ -310,6 +285,7 @@ const ADMIN_ICON = {
   bases: icon('<path d="M4 20h16M6 20v-6h4v6M14 20V8h4v12M4 5h16"/>'),
   inbound: icon('<path d="M3 6.5h11v10H3zM14 10h4l3 3v3.500h-7z"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>'), check: ICON_SCAN,
   report: icon('<path d="M5 20V11M12 20V4M19 20v-6"/>'),
+  shopuse: icon('<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.800 3h10.400a2 2 0 0 0 1.800-3l-5-9V3M7.500 15h9"/>'),
   prices: icon('<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.500" cy="8.500" r="1.300"/>'), hq: icon('<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5"/>'),
   staff: icon('<circle cx="9" cy="8.500" r="3.200"/><path d="M3 19c.6-3.300 2.900-5 6-5s5.400 1.700 6 5M15.500 5.700a3 3 0 0 1 0 5.600M17.500 14.500c1.900.7 3.100 2.200 3.500 4.500"/>')
 };
@@ -323,6 +299,7 @@ function drawAdmin() {
     ${item('todo', '확인할 것', joins().length ? `${joins().length}명이 가입을 신청했어요` : asks().length ? '묶음 요청이 왔어요' : '새 바코드, 이의, 가격, 안 맞는 재고', t ? `${t}건` : '없음', t ? 'red' : '')}
     ${item('bills', '정산', late.length ? `지난 주 입금 전 ${late.length}건` : '입금 확인과 사람별 금액', late.length ? won(late.reduce((s, b) => s + b.sum - b.paid, 0)) : '', 'red')}
     ${item('report', '월간 리포트', '한 달 약제비, 사람별, 제품별', '')}
+    ${item('shopuse', '매장 사용 내역', '매장이 쓴 약, 꺼낸 사람과 날짜', '')}
     ${data.orders ? item('inbound', '주문과 입고', newWishes().length ? `개인 주문 신청 ${newWishes().length}건` : shortN ? `덜 온 제품 ${shortN}개` : '부족한 제품 주문, 택배 확인', waitN ? `${waitN}개 대기` : '') : ''}</div><p class="sec">매장 관리</p><div class="list">
     ${me().readonly ? '' : item('check', '재고 체크', '바코드 등록과 개수 세기', `${done} / ${must.length}`)}
     ${item('prices', '입고가', '우리 매장이 사 오는 가격', free ? `빈 곳 ${free}개` : '')}

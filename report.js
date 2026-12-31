@@ -1,7 +1,7 @@
 'use strict';
 /* 월간 리포트: 한 달 약제비, 사람별 사용액, 많이 쓴 제품, 안 나가는 제품, 재고 금액 */
 let rep = null, repMonth = '', repJob = '';   // repJob: 디자이너나 파트너만 볼 때
-const repKey = m => `${data.shop}|${m}|${screen}`;   // screen: report는 매장 전체, myrep은 본인 것만
+const repKey = m => `${data.shop}|${m}|${screen === 'myrep' ? 'mine' : 'all'}`;   // myrep은 본인 것만, 나머지는 매장 전체
 const addMonth = (m, n) => { const [y, x] = m.split('-').map(Number); return new Date(Date.UTC(y, x - 1 + n, 1)).toISOString().slice(0, 7); };
 const monthName = m => `${m.slice(0, 4) === data.today.slice(0, 4) ? '' : m.slice(0, 4) + '년 '}${Number(m.slice(5))}월`;
 const money = l => l.reduce((s, o) => s + (o.price ?? 0) * o.n, 0);
@@ -36,11 +36,11 @@ function drawReport() {
   const now = data.today.slice(0, 7);
   if (!repMonth || repMonth > now) repMonth = now;
   const r = rep?.key === repKey(repMonth) ? rep : null, first = rep?.key.startsWith(data.shop + '|') ? rep.first : repMonth;
-  $('#app').innerHTML = subTop(mine ? '내 월 보고서' : '월간 리포트') + `<div class="weeknav"><button id="prev" aria-label="이전 달" ${repMonth <= first ? 'disabled' : ''}>${ICON_BACK}</button><span><b>${monthName(repMonth)}</b><em>${repMonth === now ? '오늘까지' : '한 달 전체'}</em></span><button id="nxt" class="flip" aria-label="다음 달" ${repMonth >= now ? 'disabled' : ''}>${ICON_BACK}</button></div><div id="rep"></div>`;
+  $('#app').innerHTML = subTop({ myrep: '내 월 보고서', shopuse: '매장 사용 내역' }[at] || '월간 리포트') + `<div class="weeknav"><button id="prev" aria-label="이전 달" ${repMonth <= first ? 'disabled' : ''}>${ICON_BACK}</button><span><b>${monthName(repMonth)}</b><em>${repMonth === now ? '오늘까지' : '한 달 전체'}</em></span><button id="nxt" class="flip" aria-label="다음 달" ${repMonth >= now ? 'disabled' : ''}>${ICON_BACK}</button></div><div id="rep"></div>`;
   bindTop();
   const move = n => { repMonth = addMonth(repMonth, n); render(); };
   $('#prev').onclick = () => move(-1); $('#nxt').onclick = () => move(1);
-  if (r) return mine ? paintMine(r) : paintReport(r);
+  if (r) return (mine ? paintMine : at === 'shopuse' ? paintShop : paintReport)(r);
   $('#rep').innerHTML = '<p class="sub empty">불러오는 중이에요.</p>';
   const say = t => { if (screen === at && $('#rep .empty')) $('#rep .empty').textContent = t; };
   loadReport().then(x => { if (!x || screen !== at) return; if (x.ok) { drawReport(); paintSync(); awayBar(); } else say(MSG[x.error] || MSG.SERVER); }).catch(() => say('연결하지 못했어요. 위의 상태를 눌러 다시 해 주세요.'));
@@ -59,6 +59,19 @@ function paintMine(r) {
     <p class="fine">1일부터 말일까지 꺼낸 날 기준이에요. 입금은 주마다 하니 입금할 금액은 내 정산에서 확인해 주세요. 취소한 것과 “아니에요”라고 답한 것은 빠져요.</p>`;
   bindSorts(r);
   if ($('#more')) $('#more').onclick = () => { openSheet(`<h2>많이 쓴 제품</h2><p class="sub">${monthName(r.month)} 개수가 많은 순서예요.</p>${goods.map(goodRow).join('')}<button class="big soft" id="x" style="margin-top:16px">닫기</button>`); $('#x').onclick = closeSheet; };
+}
+/** 매장 사용: 매장이 내는 약. 누가 언제 무엇을 꺼냈는지 */
+let shopBy = 'day';
+function paintShop(r) {
+  const l = r.outs.filter(o => o.kind === '매장').reverse(), last = monthName(addMonth(r.month, -1)), none = blank(l), prev = r.prev.STORE;
+  const row = (o, d) => `<div class="row"><span class="l"><b>${esc(nameOf(o.code))} <i>${o.n}개</i></b><em>${d}</em></span><strong>${o.price === null ? '가격 없음' : won(o.price * o.n)}</strong></div>`;
+  const group = (key, d) => [...new Set(l.map(key))].map(k => { const x = l.filter(o => key(o) === k); return { k, x, sum: money(x) }; }).map(g => `<p class="sec split"><span>${d(g)}</span><span>${pieces(g.x)}개 · ${won(g.sum)}</span></p><div class="list">${g.x.map(o => row(o, key(o) === o.day ? `${esc(o.taker)}님이 꺼냄` : md(o.day))).join('')}</div>`).join('');
+  const body = { day: () => group(o => o.day, g => md(g.k)), who: () => group(o => o.taker, g => `${esc(g.k)}님`), good: () => `<div class="list" style="margin-top:14px">${goodsOf(l).map(goodRow).join('')}</div>` };
+  $('#rep').innerHTML = `<div class="hero"><p class="sub">매장이 쓴 약</p><p class="num">${won(money(l))}</p><p class="sub">${pieces(l)}개${prev ? ` · ${last} 전체 ${won(prev)}` : ''}${none ? `<br><span class="amber">가격 없는 제품 ${none}개는 빠져 있어요</span>` : ''}</p></div>
+    ${l.length ? `<div class="seg three">${[['day', '날짜별'], ['good', '제품별'], ['who', '사람별']].map(([k, t]) => `<button data-b="${k}" aria-pressed="${k === shopBy}">${t}</button>`).join('')}</div><div id="use">${body[shopBy]()}</div>${sortBox(l)}` : '<p class="sub empty">이 달에는 매장 사용으로 꺼낸 약이 없어요.</p>'}
+    <p class="fine">꺼내기에서 “매장 사용”을 고른 것만 모았어요. 금액은 꺼낸 날의 입고가로 계산하고, 취소한 것은 빠져요.</p>`;
+  $$('[data-b]').forEach(b => b.onclick = () => { shopBy = b.dataset.b; $$('[data-b]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#use').innerHTML = body[shopBy](); });
+  bindSorts({ ...r, outs: l });
 }
 function paintReport(r) {
   const of = k => r.outs.filter(o => o.kind === k), all = money(r.outs), prev = Object.values(r.prev).reduce((a, b) => a + b, 0), none = blank(r.outs), last = monthName(addMonth(r.month, -1));
