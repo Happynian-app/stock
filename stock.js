@@ -14,14 +14,26 @@ async function loadOften() {
 }
 /** 여러 분류가 섞인 목록에서는 산화제라고 밝힌다 */
 const mixName = p => { const n = longName(p); return p.kind === '산화제' && p.brand && !n.includes('산화제') ? n.replace(p.brand, p.brand + ' 산화제') : n; };
-function stockRow(p, more = '') {
+function stockRow(p, more = '', mix = !stockCat) {
   const tap = me().admin && !me().readonly, tag = tap ? 'button' : 'div';
   const have = p.count === null ? '<em>아직 안 셌어요</em>' : `${p.count <= 0 ? '<i class="tag red">품절</i>' : `${low(p) ? '<i class="tag amber">부족</i>' : ''}<strong>${p.count}개</strong>`}${p.base > 0 && p.count < p.base ? `<em>기준 ${p.base}개</em>` : ''}`;
-  return `<${tag} class="row"${tap ? ` data-e="${esc(p.code)}"` : ''}><i class="dot c-${catOf(p)}"></i><span class="l"><b>${esc(more || !stockCat ? mixName(p) : full(p))}</b><em>${more || (p.price === null ? '가격 확인 중' : won(p.price))}</em></span><span class="have">${have}</span></${tag}>`;
+  return `<${tag} class="row"${tap ? ` data-e="${esc(p.code)}"` : ''}><i class="dot c-${catOf(p)}"></i><span class="l"><b>${esc(more || mix ? mixName(p) : full(p))}</b><em>${more || (p.price === null ? '가격 확인 중' : won(p.price))}</em></span><span class="have">${have}</span></${tag}>`;
 }
 function stockGroups(l) {
   const m = new Map(); l.forEach(p => { const k = lineKey(p); if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
   return [...m].map(([k, x]) => `<p class="sec">${esc(k)}</p><div class="list">${x.map(p => stockRow(p)).join('')}</div>`).join('');
+}
+/** 분류 안에서는 브랜드 라인마다 접어 두고, 누르면 펼친다. 라인이 하나뿐이면 바로 보여 준다 */
+const openLines = new Set();
+function stockLines(l) {
+  const m = new Map(); l.forEach(p => { const k = lineKey(p); if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
+  const lacks = l.filter(isLack).sort(byLack), first = x => [...x.filter(isLack).sort(byLack), ...x.filter(p => !isLack(p))];
+  if (m.size < 2) return stockGroups(first(l));
+  const fold = (k, x, red) => {
+    const id = `${stockCat}|${k}`, on = openLines.has(id), n = red ? 0 : x.filter(isLack).length;
+    return `<div class="list fold"><button class="row" data-l="${esc(id)}" aria-expanded="${on}"><span class="l"><b${red ? ' class="red"' : ''}>${esc(k)}</b><em>${x.length}종${n ? ` · <u class="red">부족 ${n}</u>` : ''}</em></span></button>${on ? x.map(p => stockRow(p, '', red)).join('') : ''}</div>`;
+  };
+  return (lacks.length ? fold('부족한 약', lacks, true) : '') + [...m].map(([k, x]) => fold(k, first(x), false)).join('');
 }
 const lackBox = (l, all) => { const s = all ? l : l.slice(0, 8); return `<p class="sec red">부족한 약 ${l.length}</p><div class="list">${s.map(p => stockRow(p)).join('')}</div>${l.length > s.length ? `<button class="big soft" id="more" style="margin-top:10px">${l.length}개 모두 보기</button>` : ''}`; };
 let lackAll = false;
@@ -40,11 +52,12 @@ function drawStock() {
     if (q) h = stockGroups(search(q, seen)) || none('해당하는 제품이 없어요.');
     else if (stockCat === 'often') h = oftenList(none);
     else if (stockCat) {
-      const l = seen.filter(p => catOf(p) === stockCat), s = l.filter(isLack).sort(byLack);
-      h = (s.length ? lackBox(s, true) : '') + stockGroups(l.filter(p => !isLack(p))) || none('아직 센 제품이 없어요.');
+      const l = seen.filter(p => catOf(p) === stockCat);
+      h = l.length ? stockLines(l) : none('아직 센 제품이 없어요.');
     } else { const s = seen.filter(isLack).sort(byLack); h = s.length ? lackBox(s, lackAll) : none('부족한 약이 없어요.<br>위에서 분류를 누르면 재고가 보여요.'); }
     $('#list').innerHTML = h;
     $$('#list [data-e]').forEach(b => b.onclick = () => editProduct(products.find(p => p.code === b.dataset.e)));
+    $$('#list [data-l]').forEach(b => b.onclick = () => { const k = b.dataset.l; if (openLines.has(k)) openLines.delete(k); else openLines.add(k); show(); });
     if ($('#more')) $('#more').onclick = () => { lackAll = true; show(); };
   };
   $('#q').oninput = e => { stockQ = e.target.value; show(); };

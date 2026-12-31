@@ -279,3 +279,7 @@ body:has(#splash.bye) #app.arrive{animation-delay:.22s}
 .cat.c-all{--c:var(--accent)}
 .cat.none b,.cat.none em{opacity:.55}
 .cats.my{margin-top:14px}.cats.my .cat{min-height:72px}.cats.my em{font-size:19px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+/* 접었다 펴는 브랜드 라인 */
+.fold{margin-top:10px}
+.list .row[data-l]::after{transform:rotate(135deg)}
+.list .row[data-l][aria-expanded=true]::after{transform:rotate(-45deg)}
