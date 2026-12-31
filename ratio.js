@@ -71,8 +71,8 @@ let sale = null;   // 읽은 파일과 고른 것. 저장하기 전까지 폰에
 const SCATS = ['염색', '펌', '케어', '기타'];
 const ROLE = {   // 앞에 있는 말일수록 먼저 고른다
   who: [/^(담당자?|담당 ?디자이너|디자이너|시술자|직원|직원명|담당자명|디자이너명)$/, /디자이너|담당|시술자|스타일리스트|선생|쌤|직원/],
-  menu: [/^(시술|시술명|시술 ?메뉴|메뉴|메뉴명|시술 ?내역|시술 ?상품)$/, /시술.*(명|메뉴|내역|내용|항목)|메뉴|상품명|품목|서비스|내역|항목/],
-  amount: [/^(실매출|실매출액|순매출|순매출액|실매출총합)$/, /실매출|순매출|실결제|결제 ?금액|매출액|매출 ?금액/, /판매 ?금액|금액|매출|합계|총액/],
+  menu: [/^(상세 ?메뉴|세부 ?메뉴)$/, /^(시술|시술명|시술 ?메뉴|메뉴|메뉴명|시술 ?내역|시술 ?상품)$/, /시술.*(명|메뉴|내역|내용|항목)|메뉴|상품명|품목|서비스|내역|항목/],
+  amount: [/^결제액$/, /^(실매출|실매출액|순매출|순매출액|실매출총합)$/, /실매출|순매출|실결제|결제 ?금액|매출액|매출 ?금액/, /판매 ?금액|금액|매출|합계|총액/],
   date: [/매출일|판매일|시술일|결제일|방문일|일자|날짜|일시/, /^일$|date/i],
   type: [/매출 ?구분|시술 ?구분|시술 ?분류|대분류|카테고리|구분|분류|유형|종류/]
 };
@@ -84,9 +84,10 @@ function toMonth(v) {
   if (m && +m[2] >= 1 && +m[2] <= 12) return `${m[1].length === 2 ? '20' + m[1] : m[1]}-${m[2].padStart(2, '0')}`;
   const n = Number(s); return n > 40000 && n < 60000 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 864e5).toISOString().slice(0, 7) : '';
 }
+const toDay = v => { const m = String(v).trim().match(/^\d{2,4}\s*[-./년]\s*\d{1,2}\s*[-./월]\s*(\d{1,2})/) || String(v).match(/^\d{6}(\d\d)/), n = Number(v); return m ? +m[1] : n > 40000 && n < 60000 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 864e5).getUTCDate() : 0; };
 /** 시술 이름을 종류로. 염색이나 케어와 묶인 펌은 펌으로 센다 */
 function catOfMenu(menu, type = '') {
-  const of = s => /펌|파마|매직|셋팅|세팅|아이롱|볼륨|perm/i.test(s) ? '펌' : /염색|컬러|칼라|탈색|블리치|뿌리|새치|톤 ?(업|다운)|옴브레|발레아쥬|발레아주|하이라이트|브릿지|코팅|매니큐어|헤나|colou?r|bleach/i.test(s) ? '염색' : /클리닉|크리닉|케어|트리트|두피|스케일링|앰플|영양|단백질|모발|복구|스파|clinic|care/i.test(s) ? '케어' : '';
+  const of = s => /펌|파마|매직|셋팅|세팅|아이롱|볼륨|perm|^p$/i.test(s) ? '펌' : /염색|컬러|칼라|탈색|블리치|뿌리|새치|톤 ?(업|다운)|옴브레|발레아쥬|발레아주|하이라이트|브릿지|코팅|매니큐어|헤나|토닝|colou?r|toning|bleach|^tco$/i.test(s) ? '염색' : /클리닉|크리닉|케어|트리트|두피|스케일링|앰플|영양|단백질|모발|복구|스파|clinic|care|^tr\b/i.test(s) ? '케어' : '';
   return of(menu) || of(type) || '기타';
 }
 const NOT_WORK = /점판|제품|상품|판매|회원권|정액|선불|적립|충전|쿠폰|티켓|외상|미수/;
@@ -124,12 +125,12 @@ function staffFor(who) {
 }
 /** 고른 칸으로 달, 사람, 종류별 합계를 낸다 */
 function readSale() {
-  const { pick: p, wide } = sale, sum = new Map(), menus = new Map(), months = new Set(); let used = 0, skip = 0, undated = 0;
+  const { pick: p, wide } = sale, sum = new Map(), menus = new Map(), months = new Set(), days = {}; let used = 0, skip = 0, undated = 0;
   if (!wide && (p.amount < 0 || p.menu < 0 && p.type < 0) || p.who < 0 && sale.sheets.length < 2) return null;
   for (const s of sale.sheets) for (const r of s.rows.slice(s.head.at + 1)) {
     if (r.some(c => SUM_ROW.test(String(c).trim()))) continue;
     const who = p.who >= 0 ? cell(r, p.who) : s.name; if (!who || SUM_ROW.test(who) || who.length > 40 || toNum(who) !== null) continue;
-    let m = sale.month; if (p.date >= 0) { m = toMonth(cell(r, p.date)); if (!m) { undated++; continue; } }
+    let m = sale.month; if (p.date >= 0) { m = toMonth(cell(r, p.date)); if (!m) { undated++; continue; } const d = toDay(cell(r, p.date)); if (d) { const x = days[m] ||= [d, d]; x[0] = Math.min(x[0], d); x[1] = Math.max(x[1], d); } }
     const type = p.menu >= 0 ? cell(r, p.type) : '', add = (menu, v) => {
       if (!v) return;
       const auto = catOfMenu(menu, type), cat = sale.menus[menu] || ra?.menus?.[menu] || auto, k = `${m}|${who}|${cat}`;
@@ -141,7 +142,7 @@ function readSale() {
     if (p.menu < 0 && NOT_WORK.test(menu)) { skip++; continue; }
     if (v !== null) add(menu || type || '이름 없음', v);
   }
-  return { rows: [...sum.values()], menus: [...menus.values()].sort((a, b) => b.v - a.v), months: [...months].sort(), used, skip, undated };
+  return { rows: [...sum.values()], menus: [...menus.values()].sort((a, b) => b.v - a.v), months: [...months].sort(), days, used, skip, undated };
 }
 function drawSales() {
   $('#app').innerHTML = subTop('매출 엑셀 올리기') + '<div id="sale"></div>'; bindTop();
@@ -173,10 +174,12 @@ function paintSale() {
   const whos = d ? [...new Set(d.rows.map(x => x.who))].map(w => ({ w, id: staffFor(w), v: total(d.rows.filter(x => x.who === w), x => x.amount) })).sort((a, b) => !!a.id - !!b.id || b.v - a.v) : [], lost = whos.filter(x => !x.id).length;
   const late = d?.months.some(m => m > now), etc = d ? d.menus.filter(x => x.cat === '기타') : [], ids = whos.filter(x => x.id).map(x => x.id), dup = new Set(ids).size < ids.length;
   const dayless = sale.pick.date < 0, back = Array.from({ length: 13 }, (_, i) => addMonth(now, -i)); if (!back.includes(sale.month)) sale.month = back[1];
+  // 약값은 한 달치인데 매출이 며칠치면 비율이 크게 나온다
+  const part = m => { const x = d.days[m], end = m === now ? +data.today.slice(8) : daysIn(m); return x && (x[0] > 4 || x[1] < end - 4) ? `<p class="fine red">${x[0] === x[1] ? `${x[0]}일 하루치` : `${x[0]}일부터 ${x[1]}일까지`}만 들어 있어요. 1일부터 말일까지 뽑은 파일을 올려야 비율이 맞아요.</p>` : ''; };
   const menuRow = x => `<label class="pickcol"><span><b>${esc(x.menu)}</b><em>${won(x.v)}</em></span>${sel(`menu="${esc(x.menu)}"`, SCATS.map(c => [c, c === '기타' ? '그 밖' : c]), x.cat)}</label>`;
   box.innerHTML = `<p class="sub" style="margin:8px 4px 10px">${esc(sale.file)}</p>${cols}
     ${dayless ? `<label class="pickcol solo"><span><b>몇 월 매출인가요?</b></span>${sel('month', back.map(m => [m, monthName(m)]), sale.month)}</label>` : ''}
-    ${!d || !d.rows.length ? '<p class="err" style="margin:14px 4px">아직 매출을 읽지 못했어요. 위에서 칸을 골라 주세요.</p>' : `${d.months.map(m => { const l = d.rows.filter(x => x.m === m), t = total(l, x => x.amount); return `<div class="card" style="margin-top:14px"><b>${monthName(m)} 시술 매출 ${won(t)}</b>${SCATS.map(c => { const v = total(l.filter(x => x.cat === c), x => x.amount); return `<div class="rh" style="margin-top:8px"><span class="sub"><i class="dot ${RDOT[c] || 'c-shop'}"></i>${c === '기타' ? '그 밖(커트 등)' : c}</span><strong>${won(v)}</strong></div>`; }).join('')}${have.some(x => x.m === m) ? '<p class="fine amber">이미 올린 달이에요. 저장하면 새 파일로 바뀌어요.</p>' : ''}</div>`; }).join('')}
+    ${!d || !d.rows.length ? '<p class="err" style="margin:14px 4px">아직 매출을 읽지 못했어요. 위에서 칸을 골라 주세요.</p>' : `${d.months.map(m => { const l = d.rows.filter(x => x.m === m), t = total(l, x => x.amount); return `<div class="card" style="margin-top:14px"><b>${monthName(m)} 시술 매출 ${won(t)}</b>${SCATS.map(c => { const v = total(l.filter(x => x.cat === c), x => x.amount); return `<div class="rh" style="margin-top:8px"><span class="sub"><i class="dot ${RDOT[c] || 'c-shop'}"></i>${c === '기타' ? '그 밖(커트 등)' : c}</span><strong>${won(v)}</strong></div>`; }).join('')}${part(m)}${have.some(x => x.m === m) ? '<p class="fine amber">이미 올린 달이에요. 저장하면 새 파일로 바뀌어요.</p>' : ''}</div>`; }).join('')}
       <p class="fine" style="padding:0 4px">${sale.wide ? '시술 칸' : `“${esc(sale.cols[sale.pick.amount])}” 칸`}을 매출로 읽었어요.${d.skip ? ` 점판, 회원권처럼 시술이 아닌 ${d.skip}줄은 뺐어요.` : ''}${d.undated ? ` <span class="amber">날짜가 없는 ${d.undated}줄은 뺐어요.</span>` : ''} 엑셀의 합계와 같은지 확인해 주세요.</p>
       <p class="sec">쌤 이름 짝 맞추기${lost ? ` <span class="red">${lost}명 남음</span>` : ''}</p><div class="list">${whos.map(x => `<label class="pickcol"><span><b>${esc(x.w)}</b><em>${won(x.v)}</em></span>${sel(`who="${esc(x.w)}"`, [['', '앱에 없음'], ...data.staff.map(s => [s.id, s.name])], x.id)}</label>`).join('')}</div><p class="fine" style="padding:0 4px">짝을 맞춰야 그 쌤의 약값과 이어져요. 한 번 정하면 다음부터 기억해요.${dup ? ' <span class="amber">두 이름을 같은 쌤으로 골랐어요. 한 사람으로 합쳐요.</span>' : ''}</p>
       ${sale.wide ? '' : `<details ${sale.openMenu ? 'open' : ''} id="mn"><summary>시술 종류 확인하기 (그 밖 ${etc.length}개)</summary>${[...etc, ...d.menus.filter(x => x.cat !== '기타')].slice(0, 200).map(menuRow).join('')}</details>`}
