@@ -124,7 +124,7 @@ function drawHome() {
     <button class="card due" data-mine><span class="sub">이번 주 낼 금액</span><strong class="num">${won(b ? b.sum : 0)}</strong>
       <span class="sub">${b && b.noPrice ? `가격 확인 중인 제품 ${b.noPrice}개는 빠져 있어요. ` : ''}${md(addDays(data.week, 7))} 월요일에 입금해요</span></button>
     ${wishCards()}
-    ${today.length ? `<p class="sec">오늘 꺼낸 것</p><div class="list">${today.map(outRow).join('')}</div>` : ''}
+    <p class="sec">오늘 꺼낸 것</p><div class="list" id="today">${today.map(outRow).join('') || '<div class="row"><span class="l"><b>꺼낸 약</b></span><strong>0개</strong></div>'}</div>
     ${peek ? '' : '<button class="link quiet" id="out">로그아웃</button>'}`;
   bindTop(); bindOut();
   $('#take').onclick = () => go('take'); $('#myicon').onclick = askIcon; bindWishCards();
