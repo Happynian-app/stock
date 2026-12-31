@@ -40,7 +40,7 @@ let lackAll = false;
 function drawStock() {
   const seen = products.filter(p => p.count !== null), cats = view ? CATS.slice(1) : CATS;   // 자주사용은 본인 매장에서만
   if (view && stockCat === 'often') stockCat = '';
-  $('#app').innerHTML = top_('재고') + (seen.length ? `<div class="find"><label class="f"><input id="q" type="search" autocomplete="off" placeholder="제품 이름이나 호수" aria-label="재고 찾기" value="${esc(stockQ)}"></label></div>
+  $('#app').innerHTML = top_('매장재고') + (seen.length ? `<div class="find"><label class="f"><input id="q" type="search" autocomplete="off" placeholder="제품 이름이나 호수" aria-label="매장재고 찾기" value="${esc(stockQ)}"></label></div>
     <div class="cats">${cats.map(([k, t]) => { const l = k === 'often' ? [] : seen.filter(p => catOf(p) === k), n = l.filter(isLack).length; return `<button class="cat c-${k}" data-c="${k}"><b>${t}</b><em>${k === 'often' ? '내 10위' : l.length + '종'}</em>${n ? `<i>부족 ${n}</i>` : ''}</button>`; }).join('')}</div><div id="list"></div>`
     : `<div class="empty"><h2>아직 센 재고가 없어요</h2><p class="sub">${me().admin ? '관리에서 재고 체크를 시작해 주세요.' : '관리자가 재고를 세면 여기에 보여요.'}</p></div>`);
   bindTop();
@@ -69,7 +69,7 @@ function drawStock() {
 }
 function oftenList(none) {
   if (often?.key !== oftenKey()) return none('불러오는 중이에요.');
-  if (!often.ok) return none('불러오지 못했어요. 재고 탭을 다시 눌러 주세요.');
+  if (!often.ok) return none('불러오지 못했어요. 매장재고 탭을 다시 눌러 주세요.');
   const l = often.list.map(o => [products.find(p => p.code === o.code), o.n]).filter(x => x[0]);
   if (!l.length) return none('아직 꺼낸 기록이 없어요.<br>약을 꺼내면 많이 쓴 순서로 여기에 보여요.');
   return `<p class="sec">${esc(me().name)}님이 자주 쓰는 약</p><div class="list">${l.map(([p, n], i) => stockRow(p, `${i + 1}위 · 최근 7개월 ${n}개`)).join('')}</div><p class="fine">${often.past ? '앱에서 꺼낸 개수에 앱을 쓰기 전 6월부터 11월까지 주문한 개수를 더했어요.' : '앱에서 꺼낸 개수로 정했어요.'} 판매품은 빠져요.</p>`;

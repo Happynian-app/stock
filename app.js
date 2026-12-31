@@ -5,13 +5,13 @@ const icon = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" s
 const ICON_SCAN = icon('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 9v6M16 9v6"/>');
 const TABS = [
   ['home', '홈', icon('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>')],
-  ['stock', '재고', icon('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>')],
+  ['stock', '매장재고', icon('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>')],
   ['own', 'MY약장', icon('<path d="M5 9h14l-1 11H6zM9 9V7a3 3 0 0 1 6 0v2"/>')],
   ['mine', '내 정산', icon('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')],
   ['admin', '관리', icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>')]
 ];
 const DRAW = { home: drawHome, stock: drawStock, mine: drawMine, admin: drawAdmin, take: drawTake, check: drawCheck, scan: drawScan, bills: drawBills, todo: drawTodo, staff: drawStaff, inbound: drawInbound, recv: drawRecv, prices: drawPrices, hq: drawHq, report: drawReport, sales: drawSales, myrep: drawReport, shopuse: drawReport, wish: drawWish, order: drawOrder, bases: drawBases, own: drawOwn, ownscan: drawOwnScan };
-const PARENT = { take: 'home', check: 'admin', scan: 'check', bills: 'admin', todo: 'admin', staff: 'admin', inbound: 'admin', recv: 'inbound', prices: 'admin', hq: 'admin', report: 'admin', sales: 'report', shopuse: 'admin', myrep: 'mine', wish: 'home', order: 'inbound', bases: 'admin', ownscan: 'own' };
+const PARENT = { take: 'home', check: 'admin', scan: 'check', bills: 'admin', todo: 'admin', staff: 'admin', inbound: 'admin', recv: 'inbound', prices: 'admin', hq: 'admin', report: 'admin', sales: 'report', shopuse: 'admin', myrep: 'home', wish: 'home', order: 'inbound', bases: 'admin', ownscan: 'own' };
 const isTab = s => !PARENT[s];
 const boss = () => me().admin || me().hq;   // 관리 탭이 보이는 사람
 function render() {
@@ -266,12 +266,12 @@ const billTag = b => { const [c, t] = BILL_TAG[billState(b)] || ['', '진행 중
 const billState = b => b.week === data.week ? '아직 진행 중' : b.sum === b.paid && !b.noPrice ? '입금 확인했어요' : '입금 전';
 function drawMine() {
   const mine = data.bills.filter(b => b.staff === me().id).map(b => b.week), weeks = [...new Set([data.week, ...mine])].sort().reverse();
-  $('#app').innerHTML = top_('내 정산') + `<div class="list" style="margin-bottom:16px"><button class="row" id="myrep">${ADMIN_ICON.report}<span class="l"><b>내 월 보고서</b><em>약값 비율, 한 달 사용액</em></span></button></div>` + weeks.map(w => {
+  $('#app').innerHTML = top_('내 정산') + weeks.map(w => {
     const b = myBill(w) || { week: w, sum: 0, paid: 0, noPrice: 0 }, l = weekOuts(me().id, w);
     return `<section class="week"><div class="wh"><span><b>${weekName(w)}</b><em>${weekSpan(w)}</em></span><span class="r"><strong>${won(b.sum)}</strong>${billTag(b)}</span></div>
       ${l.length ? l.map(outRow).join('') : '<p class="sub">꺼낸 게 없어요.</p>'}</section>`;
   }).join('');
-  bindTop(); bindOut(); $('#myrep').onclick = () => go('myrep');
+  bindTop(); bindOut();
 }
 
 /* ---------- 관리 ---------- */
