@@ -322,4 +322,4 @@ body:has(#splash.bye) #app.arrive{animation-delay:.22s}
 .pickcol select{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:0;border-radius:12px;height:44px;padding:0 10px;max-width:52%}
 .pickcol.solo,details{background:var(--surface);border-radius:18px;padding:6px 16px;margin-top:10px}
 summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;cursor:pointer}summary::after{content:"▾";margin-left:auto;color:var(--sub)}
-.note{background:var(--amber-soft);color:var(--amber);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:14px}
+.hero>.note{background:var(--amber-soft);color:var(--amber);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:14px}
