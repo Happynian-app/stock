@@ -22,30 +22,36 @@ function useOwn(items) {
   toast(`${items.length === 1 ? nameOf(items[0].code) + ' ' : ''}${n}개 썼어요`, () => { push({ action: 'ownUndo', id: newId(), target: id, back: items }); redraw(); });
 }
 
-let ownQ = '';
+let ownQ = '', ownCat = '';   // ownCat: 펼친 종류. 재고 화면의 분류(CATS)와 같다
 function drawOwn() {
   const all = owns().map(o => ({ ...o, p: products.find(p => p.code === o.code) })).filter(o => o.p), have = all.filter(o => o.n > 0), ro = me().readonly;
   const sum = have.reduce((s, o) => s + (o.p.price || 0) * o.n, 0), free = have.filter(o => o.p.price === null).length;
   $('#app').innerHTML = top_('내 재고') + (have.length ? `<div class="hero"><p class="sub">지금 가지고 있는 약</p><p class="num">${total(have, o => o.n)}<small>개</small></p><p class="sub">${have.length}종 · 입고가로 ${won(sum)}${free ? ` (가격 확인 중 ${free}종 빼고)` : ''}</p></div>` : '') +
     (ro ? '' : `<div class="two" style="margin-bottom:6px">${have.length ? '<button class="big" id="use">쓴 약 찍기</button>' : ''}<button class="big soft" id="put" ${have.length ? '' : 'style="grid-column:1/-1"'}>있던 약 넣기</button></div>`) +
     (all.length > 8 ? `<div class="find"><label class="f" style="margin:0"><input id="q" type="search" autocomplete="off" placeholder="제품 이름이나 호수" aria-label="내 재고 찾기" value="${esc(ownQ)}"></label></div>` : '') +
-    (all.length ? '<div id="list"></div>' : '<div class="empty" style="padding:8vh 0"><h2>아직 가지고 있는 약이 없어요</h2><p class="sub">내 이름으로 꺼낸 약은 여기에 저절로 들어와요.<br>전부터 가지고 있던 약은 직접 넣어 주세요.</p></div>') +
+    (all.length ? `<div class="cats my">${[['all', '전체'], ...CATS.slice(1)].map(([k, t]) => { const n = total(have.filter(o => k === 'all' || catOf(o.p) === k), o => o.n); return `<button class="cat c-${k}${n ? '' : ' none'}" data-c="${k}"><b>${t}</b><em>${n}개</em></button>`; }).join('')}</div><div id="list"></div>` : '<div class="empty" style="padding:8vh 0"><h2>아직 가지고 있는 약이 없어요</h2><p class="sub">내 이름으로 꺼낸 약은 여기에 저절로 들어와요.<br>전부터 가지고 있던 약은 직접 넣어 주세요.</p></div>') +
     (all.length ? '<p class="fine" style="padding:0 4px">내 이름으로 꺼낸 약은 저절로 들어와요. 여기서 바꿔도 매장 재고와 정산은 그대로예요.</p>' : '');
   bindTop();
   if ($('#use')) $('#use').onclick = () => openOwnScan('use');
   if ($('#put')) $('#put').onclick = () => openOwnScan('add');
   if (!all.length) return;
   const show = () => {
-    const ok = new Set(search(all.length > 8 ? ownQ : '', all.map(o => o.p)).map(p => p.code)), m = new Map(), hit = all.filter(o => ok.has(o.code));
-    hit.filter(o => o.n > 0).sort((a, b) => products.indexOf(a.p) - products.indexOf(b.p)).forEach(o => { const k = lineKey(o.p); if (!m.has(k)) m.set(k, []); m.get(k).push(o); });
+    const q = all.length > 8 ? ownQ.trim() : '', ok = new Set(search(q, all.map(o => o.p)).map(p => p.code)), m = new Map();
+    const hit = all.filter(o => ok.has(o.code) && (q || !ownCat || ownCat === 'all' || catOf(o.p) === ownCat)), shut = !q && !ownCat;   // shut: 아무 종류도 펼치지 않았다
+    $$('[data-c]').forEach(b => b.setAttribute('aria-expanded', !q && b.dataset.c === ownCat));
+    hit.filter(o => o.n > 0 && !shut).sort((a, b) => products.indexOf(a.p) - products.indexOf(b.p)).forEach(o => { const k = lineKey(o.p); if (!m.has(k)) m.set(k, []); m.get(k).push(o); });
     const gone = hit.filter(o => o.n <= 0).sort((a, b) => b.last.localeCompare(a.last));
     const name = o => `<b>${esc(full(o.p))}</b>`, open = (o, t) => ro ? `<span class="l">${t}</span>` : `<button class="l own" data-o="${esc(o.code)}">${t}</button>`;
-    $('#list').innerHTML = [...m].map(([k, l]) => `<p class="sec">${esc(k)}</p><div class="list">${l.map(o => `<div class="row">${open(o, `${name(o)}<em>${o.n}개 있음</em>`)}${ro ? '' : `<button class="link" data-use="${esc(o.code)}" aria-label="${esc(longName(o.p))} 1개 썼어요">1개 썼어요</button>`}</div>`).join('')}</div>`).join('') +
-      (gone.length ? `<p class="sec">다 쓴 약</p><div class="list">${gone.map(o => `<div class="row">${open(o, `<b>${esc(longName(o.p))}</b><em>${o.n < 0 ? '<u>기록이 안 맞아요. 눌러서 개수를 고쳐 주세요</u>' : o.p.count === null ? '매장 재고는 아직 안 셌어요' : o.p.count > 0 ? `매장에 ${o.p.count}개 있어요` : '매장에도 없어요'}</em>`)}<i class="tag">0개</i></div>`).join('')}</div>` : '') || '<p class="sub empty">해당하는 약이 없어요.</p>';
+    $('#list').innerHTML = (shut && have.length ? '<p class="sub" style="text-align:center;padding:22px 0 4px">종류를 누르면 가진 약이 펼쳐져요.</p>' : '') + ([...m].map(([k, l]) => `<p class="sec">${esc(k)}</p><div class="list">${l.map(o => `<div class="row">${open(o, `${name(o)}<em>${o.n}개 있음</em>`)}${ro ? '' : `<button class="link" data-use="${esc(o.code)}" aria-label="${esc(longName(o.p))} 1개 썼어요">1개 썼어요</button>`}</div>`).join('')}</div>`).join('') +
+      (gone.length ? `<p class="sec">다 쓴 약</p><div class="list">${gone.map(o => `<div class="row">${open(o, `<b>${esc(longName(o.p))}</b><em>${o.n < 0 ? '<u>기록이 안 맞아요. 눌러서 개수를 고쳐 주세요</u>' : o.p.count === null ? '매장 재고는 아직 안 셌어요' : o.p.count > 0 ? `매장에 ${o.p.count}개 있어요` : '매장에도 없어요'}</em>`)}<i class="tag">0개</i></div>`).join('')}</div>` : '') || (shut ? '' : '<p class="sub empty">가지고 있는 약이 없어요.</p>'));
     $$('[data-use]').forEach(b => b.onclick = () => { useOwn([{ code: b.dataset.use, n: 1 }]); render(); });
     $$('[data-o]').forEach(b => b.onclick = () => showOwn(b.dataset.o));
   };
   if ($('#q')) $('#q').oninput = e => { ownQ = e.target.value; show(); };
+  $$('[data-c]').forEach(b => b.onclick = () => {
+    const k = b.dataset.c, q = all.length > 8 && ownQ.trim();
+    ownCat = !q && ownCat === k ? '' : k; ownQ = ''; if ($('#q')) $('#q').value = ''; show();
+  });
   show();
 }
 /** 개수 고치기와 지난 기록 */
