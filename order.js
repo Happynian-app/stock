@@ -14,10 +14,11 @@ function wishTag(w) {
 function wishCards() {
   const a = arrived(), going = myWishes().filter(w => w.state === '신청' || w.state === '주문' && !w.got && !w.closed).length;
   return a.map(w => `<div class="card"><b>주문한 약이 도착했어요</b><p class="sub">${esc(wishName(w))} ${w.got}개${w.got < w.n ? ` (주문 ${w.n}개)` : ''}<br>정산에 이미 들어갔어요. 꺼내기에서 찍지 말고 그대로 가져가세요.</p><button class="big" data-got="${esc(w.id)}">가져갔어요</button></div>`).join('') +
-    `<div class="list" style="margin-bottom:10px"><button class="row" id="wish">${ADMIN_ICON.inbound}<span class="l"><b>개인 주문</b><em>매장에 없는 약을 신청해요</em></span><strong>${going ? `${going}건` : ''}</strong></button></div>`;
+    `<div class="list" style="margin-bottom:10px"><button class="row" id="wish">${ADMIN_ICON.inbound}<span class="l"><b>개인 주문</b><em>매장에 없는 약을 신청해요</em></span><strong>${going ? `${going}건` : ''}</strong></button>
+      <button class="row" id="myrep">${ADMIN_ICON.report}<span class="l"><b>내 월 보고서</b><em>약값 비율, 한 달 사용액</em></span></button></div>`;
 }
 function bindWishCards() {
-  $('#wish').onclick = () => go('wish');
+  $('#wish').onclick = () => go('wish'); $('#myrep').onclick = () => go('myrep');
   $$('[data-got]').forEach(b => b.onclick = async () => { const r = await act({ action: 'wishTake', wish: b.dataset.got }, b); if (r.ok) { render(); toast('확인했어요'); } });
 }
 function drawWish() {
