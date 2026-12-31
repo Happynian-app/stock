@@ -6,11 +6,12 @@ const ICON_SCAN = icon('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M2
 const TABS = [
   ['home', '홈', icon('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>')],
   ['stock', '재고', icon('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>')],
+  ['own', '내 재고', icon('<path d="M5 9h14l-1 11H6zM9 9V7a3 3 0 0 1 6 0v2"/>')],
   ['mine', '내 정산', icon('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')],
   ['admin', '관리', icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>')]
 ];
-const DRAW = { home: drawHome, stock: drawStock, mine: drawMine, admin: drawAdmin, take: drawTake, check: drawCheck, scan: drawScan, bills: drawBills, todo: drawTodo, staff: drawStaff, inbound: drawInbound, recv: drawRecv, prices: drawPrices, hq: drawHq, report: drawReport, myrep: drawReport, shopuse: drawReport, wish: drawWish, order: drawOrder, bases: drawBases };
-const PARENT = { take: 'home', check: 'admin', scan: 'check', bills: 'admin', todo: 'admin', staff: 'admin', inbound: 'admin', recv: 'inbound', prices: 'admin', hq: 'admin', report: 'admin', shopuse: 'admin', myrep: 'mine', wish: 'home', order: 'inbound', bases: 'admin' };
+const DRAW = { home: drawHome, stock: drawStock, mine: drawMine, admin: drawAdmin, take: drawTake, check: drawCheck, scan: drawScan, bills: drawBills, todo: drawTodo, staff: drawStaff, inbound: drawInbound, recv: drawRecv, prices: drawPrices, hq: drawHq, report: drawReport, myrep: drawReport, shopuse: drawReport, wish: drawWish, order: drawOrder, bases: drawBases, own: drawOwn, ownscan: drawOwnScan };
+const PARENT = { take: 'home', check: 'admin', scan: 'check', bills: 'admin', todo: 'admin', staff: 'admin', inbound: 'admin', recv: 'inbound', prices: 'admin', hq: 'admin', report: 'admin', shopuse: 'admin', myrep: 'mine', wish: 'home', order: 'inbound', bases: 'admin', ownscan: 'own' };
 const isTab = s => !PARENT[s];
 const boss = () => me().admin || me().hq;   // 관리 탭이 보이는 사람
 function render() {
@@ -18,14 +19,15 @@ function render() {
   if (!data) return drawLogin();
   if (['check', 'scan', 'bills', 'todo', 'staff', 'inbound', 'recv', 'prices', 'report', 'shopuse', 'order', 'bases'].includes(screen) && !me().admin || screen === 'admin' && !boss() || screen === 'hq' && !me().hq) screen = 'home';
   if (me().readonly && ['check', 'scan', 'recv', 'order'].includes(screen)) screen = 'admin';   // 보기만 하는 묶음 관리자
-  if (view && ['home', 'mine', 'myrep', 'take', 'wish', 'hq'].includes(screen)) screen = 'admin';   // 본인 이름으로 쓰는 화면은 우리 매장에만 있다
+  if (me().readonly && screen === 'ownscan') screen = 'own';
+  if (view && ['home', 'own', 'ownscan', 'mine', 'myrep', 'take', 'wish', 'hq'].includes(screen)) screen = 'admin';   // 본인 이름으로 쓰는 화면은 우리 매장에만 있다
   document.body.classList.toggle('away', !!(view || peek)); document.body.classList.toggle('ro', !!me().readonly);
   $('#tabs').hidden = !isTab(screen);
   $('#tabs').innerHTML = TABS.filter(t => view ? ['stock', 'admin'].includes(t[0]) : t[0] !== 'admin' || boss()).map(([k, n, i]) =>
     `<button data-tab="${k}" ${k === screen ? 'aria-current="page"' : ''}>${i}<span>${n}</span>${k === 'admin' && todoCount() ? '<i aria-label="확인할 것 있음"></i>' : ''}</button>`).join('');
   $$('[data-tab]').forEach(b => b.onclick = () => { screen = b.dataset.tab; render(); scrollTo(0, 0); });
   $('#app').classList.toggle('tabbed', isTab(screen));
-  $('#app').classList.toggle('camera', ['take', 'scan', 'recv'].includes(screen));
+  $('#app').classList.toggle('camera', ['take', 'scan', 'recv', 'ownscan'].includes(screen));
   DRAW[screen](); paintSync();
   awayBar();
 }
@@ -38,7 +40,7 @@ function awayBar() {
 function redraw() {
   if (!data) return;
   if (screen === 'prices' && priceEdit.size || screen === 'bases' && baseEdit.size) return;   // 넣던 가격을 지우지 않는다
-  if (screen === 'scan') drawChips(); else if (screen === 'take') drawBasket(); else if (screen === 'recv') drawRows();
+  if (screen === 'scan') drawChips(); else if (screen === 'take') drawBasket(); else if (screen === 'recv') drawRows(); else if (screen === 'ownscan') drawOwnBasket();
   else if ($('#sheet').hidden && document.activeElement?.tagName !== 'INPUT') render();
 }
 function go(s) { if (s === 'report' || s === 'myrep') { rep = null; repMonth = ''; repJob = ''; } if (!isTab(s)) history.pushState({ s }, ''); screen = s; closeSheet(); render(); scrollTo(0, 0); }
@@ -54,7 +56,7 @@ async function refresh() {
 }
 
 /* ---------- 로그인 ---------- */
-function signOut(msg) { stopCam(); token = ''; view = ''; peek = ''; hq = null; priceEdit.clear(); baseEdit.clear(); data = null; products = []; store.del('token'); store.del('data'); forgetFaces(); closeSheet(); $('#tabs').hidden = true; drawLogin(msg); }
+function signOut(msg) { stopCam(); token = ''; view = ''; peek = ''; hq = null; ownBasket = []; priceEdit.clear(); baseEdit.clear(); data = null; products = []; store.del('token'); store.del('data'); forgetFaces(); closeSheet(); $('#tabs').hidden = true; drawLogin(msg); }
 const pw = (name, label, auto) => `<label class="f">${label}<input name="${name}" type="password" inputmode="numeric" maxlength="6" autocomplete="${auto}" required></label>`;
 function drawLogin(err = '') {
   screen = 'login';
@@ -139,7 +141,7 @@ function drawHome() {
 function issueText(x) {
   const o = products.find(q => q.code === x.by);
   if (x.error === 'TAKEN') return `${nameOf(x.code)}: 이 바코드는 ${o ? longName(o) : x.by}에 이미 연결돼 있어요. 박스를 다시 확인해 주세요.`;
-  const what = x.action === 'take' ? '꺼내기: ' + x.items.map(i => `${nameOf(i.code)} ${i.n}개`).join(', ') + '. ' : x.action === 'receive' ? '택배 입고: ' + x.items.map(i => `${nameOf(i.code)} ${i.n}개`).join(', ') + '. ' : x.code ? nameOf(x.code) + ': ' : '';
+  const what = x.action === 'take' ? '꺼내기: ' + x.items.map(i => `${nameOf(i.code)} ${i.n}개`).join(', ') + '. ' : x.action === 'receive' ? '택배 입고: ' + x.items.map(i => `${nameOf(i.code)} ${i.n}개`).join(', ') + '. ' : x.action.startsWith('own') && x.items ? '내 재고: ' + x.items.map(i => `${nameOf(i.code)} ${i.n}개`).join(', ') + '. ' : x.code ? nameOf(x.code) + ': ' : '';
   return what + (MSG[x.error] || '다시 해 주세요.');
 }
 const who = o => o.order ? '개인 주문 도착' : o.kind === '매장' ? '매장에서 사용' : o.user === o.taker ? '' : `${o.takerName}님이 ${o.userName}님 대신`;
@@ -239,7 +241,7 @@ function askUser() {
     $$('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === user));
     $('#tot').textContent = won(mode === 'STORE' || $('#ord').checked ? 0 : basketSum());
     const s = others.find(x => x.id === user);
-    $('#hint').textContent = mode === 'STORE' ? '교육이나 매장 시술용이에요. 매장 비용으로 남아요.' : mode === 'other' ? (s ? `${s.name}님에게 확인 요청이 가요.` : '쓰는 분을 골라 주세요.') : '';
+    $('#hint').textContent = mode === 'STORE' ? '교육이나 매장 시술용이에요. 매장 비용으로 남아요.' : mode === 'other' ? (s ? `${s.name}님에게 확인 요청이 가요.` : '쓰는 분을 골라 주세요.') : '꺼낸 약은 내 재고에도 들어가요.';
     $('#sheet .err').textContent = '';
   };
   $$('[data-u]').forEach(b => b.onclick = () => { mode = b.dataset.u; user = mode === 'me' ? me().id : mode === 'STORE' ? 'STORE' : ''; paint(); });
@@ -412,7 +414,7 @@ function sure(btn, text, fn) { if (btn.dataset.sure) return fn(); btn.dataset.su
 /* ---------- 시작 ---------- */
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !data) return;
-  if (['scan', 'take', 'recv'].includes(screen) && (!stream || stream.getVideoTracks()[0].readyState === 'ended')) { $('.msg')?.remove(); startCam(); }
+  if (['scan', 'take', 'recv', 'ownscan'].includes(screen) && (!stream || stream.getVideoTracks()[0].readyState === 'ended')) { $('.msg')?.remove(); startCam(); }
   refresh();
 });
 setInterval(() => { if (data && !document.hidden && !queue.length && $('#sheet').hidden) refresh(); }, 45000);

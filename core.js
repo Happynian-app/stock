@@ -39,6 +39,7 @@ const MSG = {
   LOGIN: '다시 로그인해 주세요.', ADMIN: '관리자만 할 수 있어요.', BUSY: '잠시 후 다시 해 주세요.', SERVER: '저장하지 못했어요. 잠시 후 다시 해 주세요.',
   HAS_PACK: '이 제품에는 상자 바코드가 이미 있어요.', NO_PRODUCT: '제품을 찾을 수 없어요.', NOT_FOUND: '기록을 찾을 수 없어요.',
   BAD_PHOTO: '이 사진은 쓸 수 없어요. 다른 사진을 골라 주세요.', BAD_INPUT: '입력한 내용이 올바르지 않아요.', TOO_LATE: '이미 확정됐어요. 고치려면 관리자에게 말해 주세요.', PAID: '입금 확인이 끝난 주예요. 고치려면 관리자가 입금 확인을 먼저 풀어야 해요.',
+  OWN_SHORT: '내 재고에 남은 개수보다 많아요. 내 재고에서 개수를 확인해 주세요.',
   WEEK_OPEN: '이번 주는 일요일이 지나야 확인할 수 있어요.', CHANGED: '그 사이 내용이 바뀌었어요. 다시 확인해 주세요.', PICK_FIRST: '목록에 없는 이름으로 신청한 개인 주문이 있어요. 어떤 제품인지 먼저 골라 주세요.', WISH_FULL: '확인을 기다리는 신청이 너무 많아요. 관리자에게 알려 주세요.', NO_PRICE: '가격이 없는 제품이 있어요. 가격을 먼저 넣어 주세요.',
   SAME_NAME: '같은 이름이 이미 있어요. 구분되게 적어 주세요.', LAST_ADMIN: '관리자가 한 명은 있어야 해요.', SELF: '본인은 뺄 수 없어요.',
   TOP_ONLY: '최고 관리자만 할 수 있어요.', LAST_TOP: '최고 관리자가 한 명은 있어야 해요.', NOT_JOINED: '첫 로그인을 마친 분만 정할 수 있어요.', SAME_SLUG: '이미 쓰는 영문 이름이에요. 다르게 적어 주세요.',
@@ -132,9 +133,10 @@ function bill(week, staff, name, sum) {
 }
 const billed = o => o.kind === '구매' && !['취소', '아니에요'].includes(o.state);
 function setState(o, state) {
-  const p = products.find(x => x.code === o.code), was = billed(o);
+  const p = products.find(x => x.code === o.code), was = billed(o), mine = ownOut(o);
   if (state === '취소' && o.state !== '취소' && p && p.count !== null) p.count += o.n;
   o.state = state;
+  if (mine && !ownOut(o)) ownMove(o.code, -o.n);
   if (was && !billed(o) && data.bills.some(b => b.week === o.week && b.staff === o.user)) bill(o.week, o.user, o.userName, -(o.price ?? p?.price ?? 0) * o.n);
 }
 function applyLocal(j) {
@@ -147,10 +149,12 @@ function applyLocal(j) {
       const q = products.find(y => y.code === x.code); if (!q) return;
       const o = { at: '방금', day: data.today, week: data.week, code: x.code, n: x.n, price: q.price, kind: shop ? '매장' : j.order ? '주문분' : '구매', taker: me().id, takerName: me().name, user: j.user, userName: u.name, id: j.id, line: i + 1, state: shop || j.user === me().id ? '확정' : '확인중' };
       data.outs.push(o);
+      if (ownOut(o)) ownMove(o.code, o.n);
       if (q.count !== null) q.count -= x.n;
       if (o.kind === '구매' && (me().admin || o.user === me().id)) bill(o.week, o.user, o.userName, (q.price ?? 0) * x.n);
     });
   }
+  if (j.action.startsWith('own')) applyOwn(j);
   if (j.action === 'receive') applyReceive(j);
   if (j.action === 'cancel') data.outs.filter(o => o.id === j.target && (!j.line || o.line === j.line)).forEach(o => setState(o, '취소'));
   if (j.action === 'answer') data.outs.filter(o => o.id === j.target && o.state === '확인중').forEach(o => setState(o, j.yes ? '확정' : '아니에요'));
@@ -256,7 +260,7 @@ async function checkVersion() {
 }
 /** 하던 일이 없을 때만 바꾼다. 바꿨으면 true */
 function swapVersion() {
-  if (!newer || queue.length || basket.length || priceEdit.size || baseEdit.size || ['scan', 'take', 'recv'].includes(screen) || !$('#sheet').hidden || document.activeElement?.tagName === 'INPUT') return false;
+  if (!newer || queue.length || basket.length || ownBasket.length || priceEdit.size || baseEdit.size || ['scan', 'take', 'recv', 'ownscan'].includes(screen) || !$('#sheet').hidden || document.activeElement?.tagName === 'INPUT') return false;
   try { if (sessionStorage.getItem(KEEP + 'swap') === newer) return false; sessionStorage.setItem(KEEP + 'swap', newer); } catch { return false; }   // 같은 버전으로 두 번 바꾸지 않는다
   try { sessionStorage.setItem('bc.updated', '1'); } catch { /* 없어도 된다 */ }
   location.replace(location.pathname + '?v=' + newer);

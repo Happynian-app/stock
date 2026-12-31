@@ -273,3 +273,9 @@ body:has(#splash.bye) #app.arrive{animation-delay:.22s}
 .c-often{--c:#eab308}.c-dye{--c:#7c4dff}.c-mix{--c:#e0459b}.c-bleach{--c:#0ea5e9}.c-perm{--c:#12a67c}.c-oxi{--c:#f97316}.c-care{--c:#64748b}.c-shop{--c:#a16207}
 .sec.split{display:flex;justify-content:space-between;gap:12px}
 @media (max-width:359px){.cats{gap:6px}.cat{padding:10px 2px 8px 6px}.cat b{font-size:12.5px}.cat i{font-size:11px}}
+
+/* 내 재고 */
+.own{padding:0;min-height:44px;text-align:left}
+.cat.c-all{--c:var(--accent)}
+.cat.none b,.cat.none em{opacity:.55}
+.cats.my{margin-top:14px}.cats.my .cat{min-height:72px}.cats.my em{font-size:19px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
