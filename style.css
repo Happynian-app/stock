@@ -274,7 +274,7 @@ body:has(#splash.bye) #app.arrive{animation-delay:.22s}
 .sec.split{display:flex;justify-content:space-between;gap:12px}
 @media (max-width:359px){.cats{gap:6px}.cat{padding:10px 2px 8px 6px}.cat b{font-size:12.5px}.cat i{font-size:11px}}
 
-/* 내 재고 */
+/* MY약장 */
 .own{padding:0;min-height:44px;text-align:left}
 .cat.c-all{--c:var(--accent)}
 .cat.none b,.cat.none em{opacity:.55}
