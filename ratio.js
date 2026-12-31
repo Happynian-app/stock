@@ -11,15 +11,15 @@ async function loadRatio() {
 }
 const raAt = (p, m, cat) => ra.by.get(`${p}|${m}|${cat}`);
 const coins = r => { const n = r * 100; return n > 0 && n < 1 ? '1원 미만' : `${Math.round(n)}원`; };
-const pct = r => `${Math.round(r * 1000) / 10}%`;
+const pct = r => r > 0 && r < .001 ? (r < .0001 ? '0.01% 미만' : `${Math.round(r * 1e4) / 100}%`) : `${Math.round(r * 1000) / 10}%`;
 /** 지난번보다 올랐는지. 0.5원 안쪽은 비슷한 것으로 본다. 약값이라 오르면 빨강, 내리면 초록이고 화살표와 글자를 같이 쓴다 */
 function moved(r, was) {
   if (r == null || was == null) return null;
   const d = (r - was) * 100, n = Math.round(Math.abs(d));
   return Math.abs(d) < .5 ? { c: '', s: '비슷해요', t: '=' } : d > 0 ? { c: 'up', s: `${n}원 올랐어요`, t: `▲ ${n}원` } : { c: 'down', s: `${n}원 내렸어요`, t: `▼ ${n}원` };
 }
-/** 그 사람의 앞선 달 가운데 비율이 있는 가장 가까운 달 */
-const before = (p, m, cat) => [...ra.months].reverse().map(x => x.m < m ? raAt(p, x.m, cat) : null).find(x => x && x.r != null);
+/** 그 사람의 앞선 달 가운데 가장 가까운 달. 약값 기록이 한 달을 다 채운 달끼리만 비교한다 */
+const before = (p, m, cat) => !ra.months.find(x => x.m === m)?.full ? undefined : [...ra.months].reverse().map(x => x.m < m && x.full ? raAt(p, x.m, cat) : null).find(x => x && x.r != null);
 function drawRatio(root) {
   if (ra?.key === raKey()) return paintRatio(root);
   $(root).innerHTML = '<p class="sub empty">불러오는 중이에요.</p>';
@@ -31,25 +31,25 @@ function paintRatio(root) {
   if (!ra.months.length) { $(root).innerHTML = `<p class="sub empty">아직 올린 매출이 없어요.<br>${boss ? '쌤별 매출 엑셀을 올리면<br>약값이 몇 %인지 그래프로 보여 드려요.' : '관리자가 매출을 올리면 볼 수 있어요.'}</p>${up}`; bindUp(); return; }
   if (raWho !== 'ALL' && !ra.names[raWho]) raWho = 'ALL';
   const list = ra.months.slice(-8);
-  if (!list.some(x => x.m === raMonth)) raMonth = ([...list].reverse().find(x => x.full) || list[list.length - 1]).m;
+  if (!list.some(x => x.m === raMonth)) raMonth = list[list.length - 1].m;
   const mo = list.find(x => x.m === raMonth), all = raAt(raWho, raMonth, '전체'), r = all?.r, was = before(raWho, raMonth, '전체'), mv = moved(r, was?.r), who = raWho === 'ALL' ? '매장 전체' : `${ra.names[raWho]}님`;
   const cats = RCATS.map(cat => { const x = raAt(raWho, raMonth, cat), w = before(raWho, raMonth, cat); return { cat, x, w, mv: moved(x?.r, w?.r) }; });
   const top = Math.max(.01, ...cats.flatMap(c => [c.x?.r || 0, c.w?.r || 0])), chip = v => v ? `<span class="mv ${v.c}">${v.t}</span>` : '';
-  const n = r == null ? 0 : Math.min(100, Math.max(r > 0 ? 1 : 0, Math.round(r * 100)));
-  const names = Object.keys(ra.names).map(id => ({ id, x: raAt(id, raMonth, '전체'), w: before(id, raMonth, '전체') })).filter(p => p.x).sort((a, b) => (b.x.r ?? -1) - (a.x.r ?? -1)), max = Math.max(.01, ...names.map(p => p.x.r || 0));
-  const off = mo.full ? names.filter(p => p.x.r == null && p.x.s > 0) : [], miss = ra.miss.filter(x => x.m === raMonth), blank = all?.blank || 0;
-  const none = !all ? '이 달에는 올린 매출이 없어요.' : !mo.full ? (ra.since?.startsWith(raMonth) ? `약을 꺼낸 기록이 ${md(ra.since)}부터라 이 달은 비율을 내지 않아요.` : '이 달은 약값 기록이 없어 비율을 낼 수 없어요.') : r == null ? (all.s > 0 ? '앱 직원과 이어지지 않은 이름이라 약값을 몰라요. 엑셀을 다시 올릴 때 짝을 골라 주세요.' : '이 달에는 비율을 낼 시술 매출이 없어요.') : '';
+  const n = r == null ? 0 : Math.min(100, Math.round(r * 100));
+  const names = Object.keys(ra.names).map(id => ({ id, x: raAt(id, raMonth, '전체'), w: before(id, raMonth, '전체') })).filter(p => p.x).sort((a, b) => (b.x.r ?? -1) - (a.x.r ?? -1) || b.x.s - a.x.s), max = Math.max(.01, ...names.map(p => p.x.r || 0));
+  const off = names.filter(p => p.id.startsWith('n:') && !p.x.c), miss = ra.miss.filter(x => x.m === raMonth), blank = all?.blank || 0;
+  const none = !all ? '이 달에는 올린 매출이 없어요.' : r == null ? '이 달에는 비율을 낼 시술 매출이 없어요.' : '';
   $(root).innerHTML = `${raWho === 'ALL' ? '' : '<button class="link" id="allof" style="margin-top:10px">← 매장 전체로</button>'}
     <div class="hero"><p class="sub">${esc(who)} · ${monthName(raMonth)}</p>${none ? `<p class="sub" style="margin-top:8px">${none}</p>` : `<p class="ask">시술로 100원 벌면</p><p class="num" style="margin-bottom:6px"><small>약값은</small> ${coins(r)}</p>
       ${mv ? `<p><span class="mv big_ ${mv.c}">${mv.c === 'up' ? '▲' : mv.c === 'down' ? '▼' : '='} ${monthName(was.m)}${mv.c ? '보다' : '과'} ${mv.s}</span></p>` : ''}
-      <div class="coins" role="img" aria-label="동전 100개 가운데 ${n}개가 약값">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(100 - n)}</div><p class="keys" style="padding:0 4px"><span><i></i>약값 ${n}개</span><span><i class="rest"></i>나머지 ${100 - n}개</span></p>
-      <p class="fine" style="padding:0 4px">정확히는 ${pct(r)}${was ? `, ${monthName(was.m)}은 ${pct(was.r)}` : ''}${all.s !== undefined ? `<br>시술 매출 ${won(all.s)} 가운데 약값 ${won(all.c)}` : ''}${blank ? `<br><span class="amber">가격 없는 제품 ${blank}개는 빠져 있어요</span>` : ''}</p>`}</div>
+      <div class="coins" role="img" aria-label="동전 100개 가운데 ${n}개가 약값">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(100 - n)}</div><p class="keys" style="padding:0 4px"><span><i></i>약값 ${n || !r ? n + '개' : '1개 미만'}</span><span><i class="rest"></i>나머지 ${100 - n}개</span></p>
+      <p class="fine" style="padding:0 4px">정확히는 ${pct(r)}${was ? `, ${monthName(was.m)}은 ${pct(was.r)}` : ''}${all.s !== undefined ? `<br>시술 매출 ${won(all.s)} 가운데 약값 ${won(all.c)}` : ''}${blank ? `<br><span class="amber">가격 없는 제품 ${blank}개는 빠져 있어요</span>` : ''}</p>${mo.full ? '' : `<p class="note">${ra.since?.startsWith(raMonth) ? `약을 꺼낸 기록이 ${md(ra.since)}부터 있어요. 그 전의 약값은 0원으로 계산해서 실제보다 낮게 나와요.` : '이 달은 약값 기록이 없어 0원으로 계산했어요.'}</p>`}`}</div>
     ${none ? '' : `<p class="sec">어떤 시술에 약값이 많이 들까요?</p><div class="card">${cats.map(({ cat, x, w, mv }) => `<div class="rb"><div class="rh"><b><i class="dot ${RDOT[cat]}"></i>${cat}</b><strong>${x?.r != null ? `${coins(x.r)}${chip(mv)}` : '<span class="sub">매출 없음</span>'}</strong></div>
-      <div class="rt">${x?.r != null ? `<i class="${RDOT[cat]}" style="width:${x.r / top * 100}%"></i>` : ''}${w ? `<u style="left:${w.r / top * 100}%"></u>` : ''}</div>${x?.r != null ? `<em>${pct(x.r)}${w ? ` · ${monthName(w.m)} ${pct(w.r)}` : ''}${x.s !== undefined ? ` · 매출 ${short(x.s)}원, 약값 ${short(x.c)}원` : ''}</em>` : x?.c ? `<em>약값만 ${short(x.c)}원</em>` : ''}</div>`).join('')}
+      <div class="rt">${x?.r > 0 ? `<i class="${RDOT[cat]}" style="width:${x.r / top * 100}%"></i>` : ''}${w ? `<u style="left:${w.r / top * 100}%"></u>` : ''}</div>${x?.r != null ? `<em>${pct(x.r)}${w ? ` · ${monthName(w.m)} ${pct(w.r)}` : ''}${x.s !== undefined ? ` · 매출 ${short(x.s)}원, 약값 ${short(x.c)}원` : ''}</em>` : x?.c ? `<em>약값만 ${short(x.c)}원</em>` : ''}</div>`).join('')}
       <p class="fine">막대가 길수록 약값이 많이 들어요.${cats.some(c => c.w) ? ' 세로 줄은 지난번 값이에요.' : ''}</p></div>`}
     <p class="sec">달마다 어떻게 변했을까요?</p><div class="seg four">${['전체', ...RCATS].map(k => `<button data-c="${k}" aria-pressed="${k === raCat}">${k}</button>`).join('')}</div>
     <div class="card" id="flowr">${ratioBars(list)}</div>
-    ${names.length ? `<p class="sec">쌤별로 비교하기</p><div class="list">${names.map(p => { const v = moved(p.x.r, p.w?.r); return `<button class="row" data-w="${esc(p.id)}" ${p.id === raWho ? 'aria-current="true"' : ''}>${face(p.id, ra.names[p.id])}<span class="l"><b>${esc(ra.names[p.id])}${p.id === ra.me ? ' <i>나</i>' : ''}</b><span class="rt thin"><i style="width:${(p.x.r || 0) / max * 100}%"></i></span></span><strong>${p.x.r == null ? '-' : coins(p.x.r)}${chip(v)}</strong></button>`; }).join('')}</div><p class="fine" style="padding:0 4px">100원 벌 때 드는 약값이에요. 누르면 그 쌤의 보고서가 열려요.${off.length ? ` <span class="amber">${off.map(p => esc(ra.names[p.id])).join(', ')}: 앱 직원과 이어지지 않아 약값을 몰라요. 매장 전체 계산에서도 뺐어요.</span>` : ''}</p>` : ''}
+    ${names.length ? `<p class="sec">쌤별로 비교하기</p><div class="list">${names.map(p => { const v = moved(p.x.r, p.w?.r); return `<button class="row" data-w="${esc(p.id)}" ${p.id === raWho ? 'aria-current="true"' : ''}>${face(p.id, ra.names[p.id])}<span class="l"><b>${esc(ra.names[p.id])}${p.id === ra.me ? ' <i>나</i>' : ''}</b><span class="rt thin">${p.x.r > 0 ? `<i style="width:${p.x.r / max * 100}%"></i>` : ''}</span></span><strong>${p.x.r == null ? '-' : coins(p.x.r)}${chip(v)}</strong></button>`; }).join('')}</div><p class="fine" style="padding:0 4px">100원 벌 때 드는 약값이에요. 누르면 그 쌤의 보고서가 열려요.${off.length ? ` <span class="amber">${off.map(p => esc(ra.names[p.id])).join(', ')}: 앱 직원과 이어지지 않아 약값을 0원으로 계산했어요.</span>` : ''}</p>` : ''}
     ${miss.length ? `<p class="sec">매출 엑셀에 없는 이름</p><div class="list">${miss.map(x => `<div class="row"><span class="l"><b>${esc(x.name)}</b></span><strong>약값 ${won(x.c)}</strong></div>`).join('')}</div><p class="fine" style="padding:0 4px">매출이 없어서 위 계산에 넣지 않았어요.</p>` : ''}
     ${up}
     <p class="fine">약값은 쌤 이름으로 꺼낸 약의 입고가예요. 염색에는 염모제, 조정색, 탈색제, 산화제를, 펌에는 펌제를, 케어에는 케어·기타 제품을 넣었어요. 전체에는 커트 같은 다른 시술 매출도 들어가요. 매장 사용과 판매품은 빠져요.${mo.past ? ' 앱을 쓰기 전 달은 주문한 약값으로 계산해서 실제 쓴 양과 다를 수 있어요.' : ''}</p>`;
