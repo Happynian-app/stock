@@ -1,5 +1,6 @@
 'use strict';
 /* 월간 리포트: 한 달 약제비, 사람별 사용액, 많이 쓴 제품, 안 나가는 제품, 재고 금액 */
+let repTab = 'ratio';   // 약값 비율, 약 사용(관리자), 금액
 let rep = null, repMonth = '', repJob = '';   // repJob: 디자이너나 파트너만 볼 때
 const repKey = m => `${data.shop}|${m}|${screen === 'myrep' ? 'mine' : 'all'}`;   // myrep은 본인 것만, 나머지는 매장 전체
 const addMonth = (m, n) => { const [y, x] = m.split('-').map(Number); return new Date(Date.UTC(y, x - 1 + n, 1)).toISOString().slice(0, 7); };
@@ -33,11 +34,18 @@ async function loadReport() {
 }
 function drawReport() {
   const at = screen, mine = at === 'myrep';
+  if (at !== 'shopuse') {
+    const tabs = [['ratio', '약값 비율'], ...(mine ? [] : [['use', '약 사용']]), ['money', mine ? '내 기록' : '금액']];
+    $('#app').innerHTML = subTop(mine ? '내 월 보고서' : '월간 리포트') + `<div class="seg ${mine ? '' : 'three'}" style="margin:8px 0 0">${tabs.map(([k, t]) => `<button data-tab-r="${k}" aria-pressed="${k === repTab}">${t}</button>`).join('')}</div><div id="rep"></div>`;
+    bindTop();
+    $$('[data-tab-r]').forEach(b => b.onclick = () => { repTab = b.dataset.tabR; render(); scrollTo(0, 0); });
+    if (repTab === 'ratio') return drawRatio('#rep');
+    if (repTab === 'use' && !mine) return drawStats();
+  } else { $('#app').innerHTML = subTop('매장 사용 내역') + '<div id="rep"></div>'; bindTop(); }
   const now = data.today.slice(0, 7);
   if (!repMonth || repMonth > now) repMonth = now;
   const r = rep?.key === repKey(repMonth) ? rep : null, first = rep?.key.startsWith(data.shop + '|') ? rep.first : repMonth;
-  $('#app').innerHTML = subTop({ myrep: '내 월 보고서', shopuse: '매장 사용 내역' }[at] || '월간 리포트') + `<div class="weeknav"><button id="prev" aria-label="이전 달" ${repMonth <= first ? 'disabled' : ''}>${ICON_BACK}</button><span><b>${monthName(repMonth)}</b><em>${repMonth === now ? '오늘까지' : '한 달 전체'}</em></span><button id="nxt" class="flip" aria-label="다음 달" ${repMonth >= now ? 'disabled' : ''}>${ICON_BACK}</button></div><div id="rep"></div>`;
-  bindTop();
+  $('#rep').insertAdjacentHTML('beforebegin', `<div class="weeknav"><button id="prev" aria-label="이전 달" ${repMonth <= first ? 'disabled' : ''}>${ICON_BACK}</button><span><b>${monthName(repMonth)}</b><em>${repMonth === now ? '오늘까지' : '한 달 전체'}</em></span><button id="nxt" class="flip" aria-label="다음 달" ${repMonth >= now ? 'disabled' : ''}>${ICON_BACK}</button></div>`);
   const move = n => { repMonth = addMonth(repMonth, n); render(); };
   $('#prev').onclick = () => move(-1); $('#nxt').onclick = () => move(1);
   if (r) return (mine ? paintMine : at === 'shopuse' ? paintShop : paintReport)(r);

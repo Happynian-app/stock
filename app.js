@@ -10,15 +10,15 @@ const TABS = [
   ['mine', '내 정산', icon('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')],
   ['admin', '관리', icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>')]
 ];
-const DRAW = { home: drawHome, stock: drawStock, mine: drawMine, admin: drawAdmin, take: drawTake, check: drawCheck, scan: drawScan, bills: drawBills, todo: drawTodo, staff: drawStaff, inbound: drawInbound, recv: drawRecv, prices: drawPrices, hq: drawHq, report: drawReport, stats: drawStats, myrep: drawReport, shopuse: drawReport, wish: drawWish, order: drawOrder, bases: drawBases, own: drawOwn, ownscan: drawOwnScan };
-const PARENT = { take: 'home', check: 'admin', scan: 'check', bills: 'admin', todo: 'admin', staff: 'admin', inbound: 'admin', recv: 'inbound', prices: 'admin', hq: 'admin', report: 'admin', stats: 'admin', shopuse: 'admin', myrep: 'mine', wish: 'home', order: 'inbound', bases: 'admin', ownscan: 'own' };
+const DRAW = { home: drawHome, stock: drawStock, mine: drawMine, admin: drawAdmin, take: drawTake, check: drawCheck, scan: drawScan, bills: drawBills, todo: drawTodo, staff: drawStaff, inbound: drawInbound, recv: drawRecv, prices: drawPrices, hq: drawHq, report: drawReport, sales: drawSales, myrep: drawReport, shopuse: drawReport, wish: drawWish, order: drawOrder, bases: drawBases, own: drawOwn, ownscan: drawOwnScan };
+const PARENT = { take: 'home', check: 'admin', scan: 'check', bills: 'admin', todo: 'admin', staff: 'admin', inbound: 'admin', recv: 'inbound', prices: 'admin', hq: 'admin', report: 'admin', sales: 'report', shopuse: 'admin', myrep: 'mine', wish: 'home', order: 'inbound', bases: 'admin', ownscan: 'own' };
 const isTab = s => !PARENT[s];
 const boss = () => me().admin || me().hq;   // 관리 탭이 보이는 사람
 function render() {
   if (swapVersion()) return;
   if (!data) return drawLogin();
-  if (['check', 'scan', 'bills', 'todo', 'staff', 'inbound', 'recv', 'prices', 'report', 'stats', 'shopuse', 'order', 'bases'].includes(screen) && !me().admin || screen === 'admin' && !boss() || screen === 'hq' && !me().hq) screen = 'home';
-  if (me().readonly && ['check', 'scan', 'recv', 'order'].includes(screen)) screen = 'admin';   // 보기만 하는 묶음 관리자
+  if (['check', 'scan', 'bills', 'todo', 'staff', 'inbound', 'recv', 'prices', 'report', 'sales', 'shopuse', 'order', 'bases'].includes(screen) && !me().admin || screen === 'admin' && !boss() || screen === 'hq' && !me().hq) screen = 'home';
+  if (me().readonly && ['check', 'scan', 'recv', 'order', 'sales'].includes(screen)) screen = 'admin';   // 보기만 하는 묶음 관리자
   if (me().readonly && screen === 'ownscan') screen = 'own';
   if (view && ['home', 'own', 'ownscan', 'mine', 'myrep', 'take', 'wish', 'hq'].includes(screen)) screen = 'admin';   // 본인 이름으로 쓰는 화면은 우리 매장에만 있다
   document.body.classList.toggle('away', !!(view || peek)); document.body.classList.toggle('ro', !!me().readonly);
@@ -39,11 +39,12 @@ function awayBar() {
 /** 새 데이터를 받았을 때. 카메라나 입력 중인 화면은 필요한 곳만 바꾼다 */
 function redraw() {
   if (!data) return;
+  if (screen === 'sales') return;   // 엑셀을 확인하는 중
   if (screen === 'prices' && priceEdit.size || screen === 'bases' && baseEdit.size) return;   // 넣던 가격을 지우지 않는다
   if (screen === 'scan') drawChips(); else if (screen === 'take') drawBasket(); else if (screen === 'recv') drawRows(); else if (screen === 'ownscan') drawOwnBasket();
   else if ($('#sheet').hidden && document.activeElement?.tagName !== 'INPUT') render();
 }
-function go(s) { if (s === 'stats') { st = null; stQ = ''; } if (s === 'bases') PARENT.bases = screen === 'stats' ? 'stats' : 'admin'; if (s === 'report' || s === 'myrep') { rep = null; repMonth = ''; repJob = ''; } if (!isTab(s)) history.pushState({ s }, ''); screen = s; closeSheet(); render(); scrollTo(0, 0); }
+function go(s) { if (s === 'bases') PARENT.bases = screen === 'report' ? 'report' : 'admin'; if (s === 'report' || s === 'myrep') { rep = ra = st = null; repMonth = repJob = raMonth = stQ = ''; repTab = 'ratio'; raWho = s === 'myrep' ? me().id : 'ALL'; raCat = '전체'; } if (!isTab(s)) history.pushState({ s }, ''); screen = s; closeSheet(); render(); scrollTo(0, 0); }
 addEventListener('popstate', () => { if (peek && isTab(screen)) return leavePeek(); if (view && isTab(screen)) return leaveStore(); if (PARENT[screen]) { stopCam(); screen = PARENT[screen]; closeSheet(); render(); scrollTo(0, 0); } });
 const top_ = t => `<div class="top"><h2>${esc(t)}</h2><button class="sync" id="sync"></button></div>`;
 const subTop = t => `<div class="top"><button class="back" aria-label="뒤로">${ICON_BACK}</button><h2 style="flex:1">${esc(t)}</h2><button class="sync" id="sync"></button></div>`;
@@ -51,7 +52,7 @@ function bindTop() { if ($('.back')) $('.back').onclick = () => history.back(); 
 async function refresh() {
   checkVersion();
   if (queue.length) return pump();
-  try { await load(); if (screen === 'hq') await loadHq(); if (screen === 'report' || screen === 'myrep') await loadReport(); if (screen === 'stats') await loadStats(); } catch { offline = true; }
+  try { await load(); if (screen === 'hq') await loadHq(); if (screen === 'report' || screen === 'myrep') await (repTab === 'ratio' ? loadRatio() : repTab === 'use' && screen === 'report' ? loadStats() : loadReport()); } catch { offline = true; }
   redraw(); paintSync();
 }
 
@@ -265,7 +266,7 @@ const billTag = b => { const [c, t] = BILL_TAG[billState(b)] || ['', '진행 중
 const billState = b => b.week === data.week ? '아직 진행 중' : b.sum === b.paid && !b.noPrice ? '입금 확인했어요' : '입금 전';
 function drawMine() {
   const mine = data.bills.filter(b => b.staff === me().id).map(b => b.week), weeks = [...new Set([data.week, ...mine])].sort().reverse();
-  $('#app').innerHTML = top_('내 정산') + `<div class="list" style="margin-bottom:16px"><button class="row" id="myrep">${ADMIN_ICON.report}<span class="l"><b>내 월 보고서</b><em>한 달 사용액, 많이 쓴 제품</em></span></button></div>` + weeks.map(w => {
+  $('#app').innerHTML = top_('내 정산') + `<div class="list" style="margin-bottom:16px"><button class="row" id="myrep">${ADMIN_ICON.report}<span class="l"><b>내 월 보고서</b><em>약값 비율, 한 달 사용액</em></span></button></div>` + weeks.map(w => {
     const b = myBill(w) || { week: w, sum: 0, paid: 0, noPrice: 0 }, l = weekOuts(me().id, w);
     return `<section class="week"><div class="wh"><span><b>${weekName(w)}</b><em>${weekSpan(w)}</em></span><span class="r"><strong>${won(b.sum)}</strong>${billTag(b)}</span></div>
       ${l.length ? l.map(outRow).join('') : '<p class="sub">꺼낸 게 없어요.</p>'}</section>`;
@@ -287,7 +288,6 @@ const ADMIN_ICON = {
   bases: icon('<path d="M4 20h16M6 20v-6h4v6M14 20V8h4v12M4 5h16"/>'),
   inbound: icon('<path d="M3 6.5h11v10H3zM14 10h4l3 3v3.500h-7z"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>'), check: ICON_SCAN,
   report: icon('<path d="M5 20V11M12 20V4M19 20v-6"/>'),
-  stats: icon('<path d="M4 4v16h16M7.500 15l4-5 3 3 5-7"/>'),
   shopuse: icon('<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.800 3h10.400a2 2 0 0 0 1.800-3l-5-9V3M7.500 15h9"/>'),
   prices: icon('<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.500" cy="8.500" r="1.300"/>'), hq: icon('<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5"/>'),
   staff: icon('<circle cx="9" cy="8.500" r="3.200"/><path d="M3 19c.6-3.300 2.900-5 6-5s5.400 1.700 6 5M15.500 5.700a3 3 0 0 1 0 5.600M17.500 14.500c1.900.7 3.100 2.200 3.500 4.500"/>')
@@ -301,8 +301,7 @@ function drawAdmin() {
   $('#app').innerHTML = top_('관리') + `<div class="hero"><p class="sub">이번 주 받을 금액</p><p class="num">${won(now.reduce((s, b) => s + b.sum, 0))}</p><p class="sub">${now.filter(b => b.sum).length}명이 꺼냈어요</p></div><p class="sec">처리할 일</p><div class="list">
     ${item('todo', '확인할 것', joins().length ? `${joins().length}명이 가입을 신청했어요` : asks().length ? '묶음 요청이 왔어요' : '새 바코드, 이의, 가격, 안 맞는 재고', t ? `${t}건` : '없음', t ? 'red' : '')}
     ${item('bills', '정산', late.length ? `지난 주 입금 전 ${late.length}건` : '입금 확인과 사람별 금액', late.length ? won(late.reduce((s, b) => s + b.sum - b.paid, 0)) : '', 'red')}
-    ${item('report', '월간 리포트', '한 달 약제비, 사람별, 제품별', '')}
-    ${item('stats', '사용 분석', '곧 떨어질 약, 달마다 쓴 양', '')}
+    ${item('report', '월간 리포트', '약값 비율, 약 사용, 금액', '')}
     ${item('shopuse', '매장 사용 내역', '매장이 쓴 약, 꺼낸 사람과 날짜', '')}
     ${data.orders ? item('inbound', '주문과 입고', newWishes().length ? `개인 주문 신청 ${newWishes().length}건` : shortN ? `덜 온 제품 ${shortN}개` : '부족한 제품 주문, 택배 확인', waitN ? `${waitN}개 대기` : '') : ''}</div><p class="sec">매장 관리</p><div class="list">
     ${me().readonly ? '' : item('check', '재고 체크', '바코드 등록과 개수 세기', `${done} / ${must.length}`)}

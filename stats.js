@@ -1,5 +1,5 @@
 'use strict';
-/* 사용 분석: 달마다 얼마나 썼는지, 곧 떨어질 약, 늘고 준 약, 기준 재고 점검 */
+/* 월간 리포트의 약 사용: 달마다 얼마나 썼는지, 곧 떨어질 약, 늘고 준 약, 기준 재고 점검 */
 let st = null, stSort = '', stUnit = 'sum', stMonth = '', stQ = '';
 const stKey = () => `${data.shop}|${me().id}`;
 const STEP = 14, MIN = 3;   // 기준 재고는 2주에 한 번 주문하는 것으로 잡는다. 석 달에 3개도 안 쓴 약은 예상하지 않는다
@@ -38,12 +38,11 @@ function bars(list, on, fmt) {
 }
 const spanOf = x => x.full ? (x.past ? '한 달 주문한 양' : '한 달 꺼낸 양') : `${x.from}일부터 ${x.to}일까지 꺼낸 양`;
 function drawStats() {
-  $('#app').innerHTML = subTop('사용 분석') + '<div id="stats"></div>';
-  bindTop();
+  $('#rep').innerHTML = '<div id="stats"></div>';
   if (st?.key === stKey()) return paintStats();
   $('#stats').innerHTML = '<p class="sub empty">불러오는 중이에요.</p>';
-  const say = t => { if (screen === 'stats' && $('#stats .empty')) $('#stats .empty').textContent = t; };
-  loadStats().then(r => { if (!r || screen !== 'stats') return; if (r.ok) paintStats(); else say(MSG[r.error] || MSG.SERVER); }).catch(() => say('연결하지 못했어요. 위의 상태를 눌러 다시 해 주세요.'));
+  const say = t => { if ($('#stats .empty')) $('#stats .empty').textContent = t; };
+  loadStats().then(r => { if (!r || !$('#stats')) return; if (r.ok) paintStats(); else say(MSG[r.error] || MSG.SERVER); }).catch(() => say('연결하지 못했어요. 위의 상태를 눌러 다시 해 주세요.'));
 }
 function paintStats() {
   if (!st.months.length) { $('#stats').innerHTML = '<p class="sub empty">아직 꺼낸 기록이 없어요.<br>약을 꺼내면 여기에서 달마다 볼 수 있어요.</p>'; return; }
