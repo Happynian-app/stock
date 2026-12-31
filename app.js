@@ -6,7 +6,7 @@ const ICON_SCAN = icon('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M2
 const TABS = [
   ['home', '홈', icon('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>')],
   ['stock', '재고', icon('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>')],
-  ['own', '내 재고', icon('<path d="M5 9h14l-1 11H6zM9 9V7a3 3 0 0 1 6 0v2"/>')],
+  ['own', 'MY약장', icon('<path d="M5 9h14l-1 11H6zM9 9V7a3 3 0 0 1 6 0v2"/>')],
   ['mine', '내 정산', icon('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')],
   ['admin', '관리', icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>')]
 ];
@@ -141,7 +141,7 @@ function drawHome() {
 function issueText(x) {
   const o = products.find(q => q.code === x.by);
   if (x.error === 'TAKEN') return `${nameOf(x.code)}: 이 바코드는 ${o ? longName(o) : x.by}에 이미 연결돼 있어요. 박스를 다시 확인해 주세요.`;
-  const what = x.action === 'take' ? '꺼내기: ' + x.items.map(i => `${nameOf(i.code)} ${i.n}개`).join(', ') + '. ' : x.action === 'receive' ? '택배 입고: ' + x.items.map(i => `${nameOf(i.code)} ${i.n}개`).join(', ') + '. ' : x.action.startsWith('own') && x.items ? '내 재고: ' + x.items.map(i => `${nameOf(i.code)} ${i.n}개`).join(', ') + '. ' : x.code ? nameOf(x.code) + ': ' : '';
+  const what = x.action === 'take' ? '꺼내기: ' + x.items.map(i => `${nameOf(i.code)} ${i.n}개`).join(', ') + '. ' : x.action === 'receive' ? '택배 입고: ' + x.items.map(i => `${nameOf(i.code)} ${i.n}개`).join(', ') + '. ' : x.action.startsWith('own') && x.items ? 'MY약장: ' + x.items.map(i => `${nameOf(i.code)} ${i.n}개`).join(', ') + '. ' : x.code ? nameOf(x.code) + ': ' : '';
   return what + (MSG[x.error] || '다시 해 주세요.');
 }
 const who = o => o.order ? '개인 주문 도착' : o.kind === '매장' ? '매장에서 사용' : o.user === o.taker ? '' : `${o.takerName}님이 ${o.userName}님 대신`;
@@ -241,7 +241,7 @@ function askUser() {
     $$('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === user));
     $('#tot').textContent = won(mode === 'STORE' || $('#ord').checked ? 0 : basketSum());
     const s = others.find(x => x.id === user);
-    $('#hint').textContent = mode === 'STORE' ? '교육이나 매장 시술용이에요. 매장 비용으로 남아요.' : mode === 'other' ? (s ? `${s.name}님에게 확인 요청이 가요.` : '쓰는 분을 골라 주세요.') : '꺼낸 약은 내 재고에도 들어가요.';
+    $('#hint').textContent = mode === 'STORE' ? '교육이나 매장 시술용이에요. 매장 비용으로 남아요.' : mode === 'other' ? (s ? `${s.name}님에게 확인 요청이 가요.` : '쓰는 분을 골라 주세요.') : '꺼낸 약은 MY약장에도 들어가요.';
     $('#sheet .err').textContent = '';
   };
   $$('[data-u]').forEach(b => b.onclick = () => { mode = b.dataset.u; user = mode === 'me' ? me().id : mode === 'STORE' ? 'STORE' : ''; paint(); });

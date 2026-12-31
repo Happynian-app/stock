@@ -1,5 +1,5 @@
 'use strict';
-/* 내 재고: 쌤이 개인으로 가지고 있는 약. 본인 앞으로 꺼내면 저절로 더해지고, 다 쓴 것은 찍거나 눌러서 뺀다. 매장 재고와 정산은 바뀌지 않는다 */
+/* MY약장: 쌤이 개인으로 가지고 있는 약. 본인 앞으로 꺼내면 저절로 더해지고, 다 쓴 것은 찍거나 눌러서 뺀다. 매장 재고와 정산은 바뀌지 않는다 */
 const owns = () => data.own || [];
 const ownN = code => Math.max(0, owns().find(o => o.code === code)?.n || 0);
 /** 화면에서 먼저 바꾼다. 서버에서 다시 받으면 그 값으로 바뀐다 */
@@ -8,7 +8,7 @@ function ownMove(code, n) {
   const o = data.own.find(x => x.code === code);
   if (o) { o.n += n; o.last = data.today; } else data.own.push({ code, n, last: data.today });
 }
-/** 꺼낸 기록이 내 재고에 들어가는 것인지. 서버의 app.own과 같은 기준 */
+/** 꺼낸 기록이 MY약장에 들어가는 것인지. 서버의 app.own과 같은 기준 */
 const ownOut = o => o.user === me().id && ['구매', '주문분'].includes(o.kind) && !['취소', '아니에요'].includes(o.state);
 function applyOwn(j) {
   if (j.action === 'ownUse') j.items.forEach(x => ownMove(x.code, -x.n));
@@ -26,9 +26,9 @@ let ownQ = '', ownCat = '';   // ownCat: 펼친 종류. 재고 화면의 분류(
 function drawOwn() {
   const all = owns().map(o => ({ ...o, p: products.find(p => p.code === o.code) })).filter(o => o.p), have = all.filter(o => o.n > 0), ro = me().readonly;
   const sum = have.reduce((s, o) => s + (o.p.price || 0) * o.n, 0), free = have.filter(o => o.p.price === null).length;
-  $('#app').innerHTML = top_('내 재고') + (have.length ? `<div class="hero"><p class="sub">지금 가지고 있는 약</p><p class="num">${total(have, o => o.n)}<small>개</small></p><p class="sub">${have.length}종 · 입고가로 ${won(sum)}${free ? ` (가격 확인 중 ${free}종 빼고)` : ''}</p></div>` : '') +
+  $('#app').innerHTML = top_('MY약장') + (have.length ? `<div class="hero"><p class="sub">지금 가지고 있는 약</p><p class="num">${total(have, o => o.n)}<small>개</small></p><p class="sub">${have.length}종 · 입고가로 ${won(sum)}${free ? ` (가격 확인 중 ${free}종 빼고)` : ''}</p></div>` : '') +
     (ro ? '' : `<div class="two" style="margin-bottom:6px">${have.length ? '<button class="big" id="use">쓴 약 찍기</button>' : ''}<button class="big soft" id="put" ${have.length ? '' : 'style="grid-column:1/-1"'}>있던 약 넣기</button></div>`) +
-    (all.length > 8 ? `<div class="find"><label class="f" style="margin:0"><input id="q" type="search" autocomplete="off" placeholder="제품 이름이나 호수" aria-label="내 재고 찾기" value="${esc(ownQ)}"></label></div>` : '') +
+    (all.length > 8 ? `<div class="find"><label class="f" style="margin:0"><input id="q" type="search" autocomplete="off" placeholder="제품 이름이나 호수" aria-label="MY약장 찾기" value="${esc(ownQ)}"></label></div>` : '') +
     (all.length ? `<div class="cats my">${[['all', '전체'], ...CATS.slice(1)].map(([k, t]) => { const n = total(have.filter(o => k === 'all' || catOf(o.p) === k), o => o.n); return `<button class="cat c-${k}${n ? '' : ' none'}" data-c="${k}"><b>${t}</b><em>${n}개</em></button>`; }).join('')}</div><div id="list"></div>` : '<div class="empty" style="padding:8vh 0"><h2>아직 가지고 있는 약이 없어요</h2><p class="sub">내 이름으로 꺼낸 약은 여기에 저절로 들어와요.<br>전부터 가지고 있던 약은 직접 넣어 주세요.</p></div>') +
     (all.length ? '<p class="fine" style="padding:0 4px">내 이름으로 꺼낸 약은 저절로 들어와요. 여기서 바꿔도 매장 재고와 정산은 그대로예요.</p>' : '');
   bindTop();
@@ -91,8 +91,8 @@ function drawOwnScan() {
 }
 function addOwn(p, n) {
   const x = ownBasket.find(b => b.code === p.code), max = ownMode === 'use' ? ownN(p.code) : 999, now = x?.n || 0;
-  if (!max) return toast(`${longName(p)}: 내 재고에 없어요`);
-  if (now + n > max) toast(ownMode === 'use' ? `내 재고에는 ${max}개뿐이에요` : '999개까지 넣을 수 있어요');
+  if (!max) return toast(`${longName(p)}: MY약장에 없어요`);
+  if (now + n > max) toast(ownMode === 'use' ? `MY약장에는 ${max}개뿐이에요` : '999개까지 넣을 수 있어요');
   const k = Math.min(max, now + n);
   if (x) x.n = k; else ownBasket.unshift({ code: p.code, n: k });
   drawOwnBasket(p.code);
@@ -109,11 +109,11 @@ function drawOwnBasket(flash) {
 }
 function findOwn() {
   const use = ownMode === 'use';
-  openSheet(`<h2>이름으로 찾기</h2><p class="sub">${use ? '내 재고에 있는 약만 나와요.' : '브랜드와 호수를 같이 넣으면 빨라요. 예: 밀본 7nb'}</p><label class="f"><input id="q" autocomplete="off" placeholder="제품 이름이나 호수" aria-label="제품 이름이나 호수"></label><div id="res"></div><button class="big soft" id="x">닫기</button>`);
+  openSheet(`<h2>이름으로 찾기</h2><p class="sub">${use ? 'MY약장에 있는 약만 나와요.' : '브랜드와 호수를 같이 넣으면 빨라요. 예: 밀본 7nb'}</p><label class="f"><input id="q" autocomplete="off" placeholder="제품 이름이나 호수" aria-label="제품 이름이나 호수"></label><div id="res"></div><button class="big soft" id="x">닫기</button>`);
   $('#x').onclick = closeSheet;
   const show = () => {
     const q = $('#q').value, l = use ? search(q, products.filter(p => ownN(p.code))) : q.trim() ? search(q, products) : [];
-    $('#res').innerHTML = l.slice(0, 30).map(p => `<button class="row" data-code="${esc(p.code)}"><b>${esc(longName(p))}</b><span>${ownN(p.code) ? `${ownN(p.code)}개 있음` : esc(p.vol)}</span></button>`).join('') || (q.trim() ? `<p class="sub" style="margin-bottom:16px">${use ? '내 재고에 없는 약이에요.' : '찾는 제품이 없어요. 관리자에게 알려 주세요.'}</p>` : '');
+    $('#res').innerHTML = l.slice(0, 30).map(p => `<button class="row" data-code="${esc(p.code)}"><b>${esc(longName(p))}</b><span>${ownN(p.code) ? `${ownN(p.code)}개 있음` : esc(p.vol)}</span></button>`).join('') || (q.trim() ? `<p class="sub" style="margin-bottom:16px">${use ? 'MY약장에 없는 약이에요.' : '찾는 제품이 없어요. 관리자에게 알려 주세요.'}</p>` : '');
     $$('#res [data-code]').forEach(b => b.onclick = () => { closeSheet(true); addOwn(products.find(p => p.code === b.dataset.code), 1); });
   };
   $('#q').oninput = show; show(); $('#q').focus();
