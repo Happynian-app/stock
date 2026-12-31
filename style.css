@@ -283,3 +283,18 @@ body:has(#splash.bye) #app.arrive{animation-delay:.22s}
 .fold{margin-top:10px}
 .list .row[data-l]::after{transform:rotate(135deg)}
 .list .row[data-l][aria-expanded=true]::after{transform:rotate(-45deg)}
+
+/* 사용 분석 */
+.seg.four{grid-template-columns:repeat(4,1fr)}
+.bars{display:flex;gap:4px;height:190px}
+.bars button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0}
+.bars em{font-size:12px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+.bars span{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.bars i{width:min(24px,70%);border-radius:4px 4px 0 0;background:var(--accent)}
+.bars i.past,.keys i.past{background:var(--sub);opacity:.55}
+.bars b{font-size:13px;font-weight:500;color:var(--sub)}
+.bars [aria-pressed=true] b,.bars [aria-pressed=true] em{color:var(--ink);font-weight:700}
+.bars [aria-pressed=true] i.past{opacity:1}
+.keys{display:flex;gap:16px;margin-top:12px;font-size:13px;color:var(--sub)}
+.keys i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent);margin-right:6px}
+#sheet .bars{margin-top:8px}#sheet .keys{margin-bottom:8px}
