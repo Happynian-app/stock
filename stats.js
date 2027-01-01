@@ -51,7 +51,7 @@ function paintStats() {
   const soon = ready ? seen.filter(p => usedIn(p.code, st.win) >= MIN && daysLeft(p) < STEP).sort((a, b) => daysLeft(a) - daysLeft(b) || perDay(b.code) - perDay(a.code)) : [];
   const two = p => perDay(p.code) * STEP, over = ready ? products.filter(p => p.base > 0 && two(p) > p.base).sort((a, b) => two(b) / b.base - two(a) / a.base) : [];
   // 판매품은 앱을 쓰기 전 기록이 없다. 최근 기간이 모두 앱 기록일 때만 안 나갔다고 말할 수 있다
-  const rest = st.days >= 90 ? products.filter(p => p.base > 0 && !usedIn(p.code, st.win) && (p.kind !== '판매품' || st.win.every(x => !x.past))) : [];
+  const rest = st.days >= 90 ? products.filter(p => p.base > 0 && !usedIn(p.code, st.win) && (![...GOODS, '공용품'].includes(p.kind) || st.win.every(x => !x.past))) : [];
   const diff = st.last && st.before.length ? products.map(p => { const now = usedIn(p.code, [st.last]), was = usedIn(p.code, st.before) / st.before.length; return { p, now, was, d: now - was }; }) : [];
   const up = diff.filter(x => x.d >= MIN).sort((a, b) => b.d - a.d), down = diff.filter(x => x.d <= -MIN).sort((a, b) => a.d - b.d);
   const box = (id, l, f, none) => l.length ? `<div class="list">${l.slice(0, 5).map(f).join('')}</div>${l.length > 5 ? `<button class="big soft" data-all="${id}" style="margin-top:10px">${l.length}개 모두 보기</button>` : ''}` : `<p class="sub" style="margin:0 4px">${none}</p>`;

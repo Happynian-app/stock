@@ -270,7 +270,7 @@ body:has(#splash.bye) #app.arrive{animation-delay:.22s}
 .cat i{font-style:normal;font-size:12px;font-weight:700;color:var(--red);white-space:nowrap}
 .cat[aria-expanded=true]{border-color:var(--c)}.cat[aria-expanded=true]::before{opacity:.3}
 .dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:-4px}
-.c-often{--c:#eab308}.c-dye{--c:#7c4dff}.c-mix{--c:#e0459b}.c-bleach{--c:#0ea5e9}.c-perm{--c:#12a67c}.c-oxi{--c:#f97316}.c-care{--c:#64748b}.c-shop{--c:#a16207}
+.c-often{--c:#eab308}.c-dye{--c:#7c4dff}.c-mix{--c:#e0459b}.c-bleach{--c:#0ea5e9}.c-perm{--c:#12a67c}.c-oxi{--c:#f97316}.c-care{--c:#64748b}.c-shop{--c:#a16207}.c-style{--c:#14b8c4}.c-use{--c:#78716c}
 .sec.split{display:flex;justify-content:space-between;gap:12px}
 @media (max-width:359px){.cats{gap:6px}.cat{padding:10px 2px 8px 6px}.cat b{font-size:12.5px}.cat i{font-size:11px}}
 
@@ -327,3 +327,6 @@ body:has(#splash.bye) #app.arrive{animation-delay:.22s}
 .pickcol.solo,details{background:var(--surface);border-radius:18px;padding:6px 16px;margin-top:10px}
 summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;cursor:pointer}summary::after{content:"▾";margin-left:auto;color:var(--sub)}
 .hero>.note{background:var(--amber-soft);color:var(--amber);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:14px}
+
+.ask{font-weight:600;margin:18px 4px 8px}
+.f select{font:inherit;font-size:17px;width:100%;height:52px;color:var(--ink);background:var(--card);border:0;border-radius:14px;padding:0 14px}

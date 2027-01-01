@@ -131,7 +131,9 @@ function bill(week, staff, name, sum) {
   if (!b) data.bills.push(b = { week, staff, name, sum: 0, noPrice: 0, paid: 0 });
   b.sum += sum;
 }
-const billed = o => o.kind === '구매' && !['취소', '아니에요'].includes(o.state);
+const charged = o => o.kind === '구매' || o.kind === '내수';   // 쌤이 매장에 내는 것
+const GOODS = ['판매품', '스타일링'];   // 고객에게 팔거나 쌤이 직접 쓰려고 사는 제품
+const billed = o => charged(o) && !['취소', '아니에요'].includes(o.state);
 function setState(o, state) {
   const p = products.find(x => x.code === o.code), was = billed(o), mine = ownOut(o);
   if (state === '취소' && o.state !== '취소' && p && p.count !== null) p.count += o.n;
@@ -147,11 +149,11 @@ function applyLocal(j) {
     const shop = j.user === 'STORE', u = shop ? { name: '매장' } : data.staff.find(s => s.id === j.user) || { name: '' };
     j.items.forEach((x, i) => {
       const q = products.find(y => y.code === x.code); if (!q) return;
-      const o = { at: '방금', day: data.today, week: data.week, code: x.code, n: x.n, price: q.price, kind: shop ? '매장' : j.order ? '주문분' : '구매', taker: me().id, takerName: me().name, user: j.user, userName: u.name, id: j.id, line: i + 1, state: shop || j.user === me().id ? '확정' : '확인중' };
+      const o = { at: '방금', day: data.today, week: data.week, code: x.code, n: x.n, price: q.price, kind: shop ? '매장' : j.use ? j.use : j.order ? '주문분' : '구매', taker: me().id, takerName: me().name, user: j.user, userName: u.name, id: j.id, line: i + 1, state: shop || j.use === '판매' || j.user === me().id ? '확정' : '확인중' };
       data.outs.push(o);
       if (ownOut(o)) ownMove(o.code, o.n);
       if (q.count !== null) q.count -= x.n;
-      if (o.kind === '구매' && (me().admin || o.user === me().id)) bill(o.week, o.user, o.userName, (q.price ?? 0) * x.n);
+      if (charged(o) && (me().admin || o.user === me().id)) bill(o.week, o.user, o.userName, (q.price ?? 0) * x.n);
     });
   }
   if (j.action.startsWith('own')) applyOwn(j);
@@ -173,8 +175,8 @@ function applyLocal(j) {
 }
 
 /* ---------- 라인 묶기 ---------- */
-const lineKey = p => p.kind === '염모제' ? `${p.brand} ${p.line}`.trim() : p.kind === '산화제' ? '산화제' : p.kind === '판매품' ? `${p.line}` : p.kind;
-const label = p => (['산화제', '판매품'].includes(p.kind) && p.brand && !p.name.startsWith(p.brand) ? p.brand + ' ' : '') + p.name;
+const lineKey = p => p.kind === '염모제' ? `${p.brand} ${p.line}`.trim() : p.kind === '산화제' ? '산화제' : GOODS.includes(p.kind) ? `${p.line}` : p.kind;
+const label = p => (['산화제', '공용품', ...GOODS].includes(p.kind) && p.brand && !p.name.startsWith(p.brand) ? p.brand + ' ' : '') + p.name;
 const dup = p => products.some(q => q !== p && lineKey(q) === lineKey(p) && label(q) === label(p));
 const full = p => label(p) + (p.vol && dup(p) ? ` (${p.vol})` : '');
 const isDone = p => p.units.length > 0 && p.count !== null;   // 바코드만 모인 제품은 아직 세야 한다
@@ -182,11 +184,11 @@ const want = p => p.first && (!p.absent || p.count !== null);   // 지금 등록
 function lines() {
   const m = new Map();
   products.forEach(p => {
-    const sec = p.kind === '염모제' ? '염모제' : p.kind === '판매품' ? '판매품' : '펌제·산화제·기타', k = sec + '|' + lineKey(p);
+    const sec = p.kind === '염모제' ? '염모제' : [...GOODS, '공용품'].includes(p.kind) ? p.kind : '펌제·산화제·기타', k = sec + '|' + lineKey(p);
     if (!m.has(k)) m.set(k, { key: k, sec, name: lineKey(p), items: [] });
     m.get(k).items.push(p);
   });
-  const order = ['염모제', '펌제·산화제·기타', '판매품'], none = l => l.items.some(p => p.first) ? 0 : 1;
+  const order = ['염모제', '펌제·산화제·기타', '스타일링', '판매품', '공용품'], none = l => l.items.some(p => p.first) ? 0 : 1;
   return [...m.values()].sort((a, b) => order.indexOf(a.sec) - order.indexOf(b.sec) || none(a) - none(b));
 }
 const inLine = () => (lines().find(l => l.key === line) || { items: [], name: '' });
@@ -196,7 +198,7 @@ const sharing = bc => { const l = products.filter(p => p.units.includes(bc) || p
 const siblings = p => products.filter(q => q !== p && q.brand === p.brand && lineKey(q) === lineKey(p));
 const norm = s => { s = String(s).trim(); return /^\d{12}$/.test(s) ? '0' + s : s; };
 
-const longName = p => { const l = lineKey(p), f = full(p); return ['펌제', '산화제', '탈색제', '케어·기타', '판매품'].includes(p.kind) ? f : `${l} ${f}`; };
+const longName = p => { const l = lineKey(p), f = full(p); return ['펌제', '산화제', '탈색제', '케어·기타', '공용품', ...GOODS].includes(p.kind) ? f : `${l} ${f}`; };
 const nameOf = code => { const p = products.find(x => x.code === code); return p ? longName(p) : code; };
 
 /* ---------- 아래에서 올라오는 창 ---------- */
