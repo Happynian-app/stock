@@ -27,13 +27,14 @@ function drawOwn() {
   const all = owns().map(o => ({ ...o, p: products.find(p => p.code === o.code) })).filter(o => o.p), have = all.filter(o => o.n > 0), ro = me().readonly;
   const sum = have.reduce((s, o) => s + (o.p.price || 0) * o.n, 0), free = have.filter(o => o.p.price === null).length;
   $('#app').innerHTML = top_('MY약장') + (have.length ? `<div class="hero"><p class="sub">지금 가지고 있는 약</p><p class="num">${total(have, o => o.n)}<small>개</small></p><p class="sub">${have.length}종 · 입고가로 ${won(sum)}${free ? ` (가격 확인 중 ${free}종 빼고)` : ''}</p></div>` : '') +
-    (ro ? '' : `<div class="two" style="margin-bottom:6px">${have.length ? '<button class="big" id="use">쓴 약 찍기</button>' : ''}<button class="big soft" id="put" ${have.length ? '' : 'style="grid-column:1/-1"'}>있던 약 넣기</button></div>`) +
+    '<div class="two" style="margin-bottom:6px"><button class="big" id="use">쓴 약 찍기</button><button class="big soft" id="put">있던 약 넣기</button></div>' +
     (all.length > 8 ? `<div class="find"><label class="f" style="margin:0"><input id="q" type="search" autocomplete="off" placeholder="제품 이름이나 호수" aria-label="MY약장 찾기" value="${esc(ownQ)}"></label></div>` : '') +
     (all.length ? `<div class="cats my">${[['all', '전체'], ...CATS.slice(1)].map(([k, t]) => { const n = total(have.filter(o => k === 'all' || catOf(o.p) === k), o => o.n); return `<button class="cat c-${k}${n ? '' : ' none'}" data-c="${k}"><b>${t}</b><em>${n}개</em></button>`; }).join('')}</div><div id="list"></div>` : '<div class="empty" style="padding:8vh 0"><h2>아직 가지고 있는 약이 없어요</h2><p class="sub">내 이름으로 꺼낸 약은 여기에 저절로 들어와요.<br>전부터 가지고 있던 약은 직접 넣어 주세요.</p></div>') +
     (all.length ? '<p class="fine" style="padding:0 4px">내 이름으로 꺼낸 약은 저절로 들어와요. 여기서 바꿔도 매장 재고와 정산은 그대로예요.</p>' : '');
   bindTop();
-  if ($('#use')) $('#use').onclick = () => openOwnScan('use');
-  if ($('#put')) $('#put').onclick = () => openOwnScan('add');
+  // 두 버튼은 약이 없어도, 미리보기에서도 늘 보인다 (사용자 요청). 미리보기에서는 누르면 알려 주기만 한다
+  $('#use').onclick = () => ro ? toast(MSG.PEEK_OWN) : have.length ? openOwnScan('use') : toast('아직 가진 약이 없어요. 있던 약 넣기를 먼저 해 주세요');
+  $('#put').onclick = () => ro ? toast(MSG.PEEK_OWN) : openOwnScan('add');
   if (!all.length) return;
   const show = () => {
     const q = all.length > 8 ? ownQ.trim() : '', ok = new Set(search(q, all.map(o => o.p)).map(p => p.code)), m = new Map();
