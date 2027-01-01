@@ -1,7 +1,7 @@
 'use strict';
 /* 재고: 색으로 나눈 분류, 부족한 약 먼저, 자주 쓰는 약 */
 let stockQ = '', stockCat = '', often = null;   // often: 서버가 준 자주 쓰는 약. 사람이 바뀌면 다시 받는다
-const CATS = [['often', '자주사용'], ['dye', '염모제'], ['mix', '조정색'], ['bleach', '탈색제'], ['perm', '펌제'], ['oxi', '산화제'], ['care', '케어·기타'], ['shop', '판매품']];
+const CATS = [['often', '자주사용'], ['dye', '염모제'], ['mix', '조정색'], ['bleach', '탈색제'], ['perm', '펌제'], ['oxi', '산화제'], ['care', '케어·기타'], ['style', '스타일링'], ['shop', '판매품'], ['use', '공용품']];
 const catOf = p => (CATS.find(c => c[1] === p.kind) || CATS[6])[0];
 const low = p => p.count > 0 && p.base > 0 && p.count < p.base;
 const isLack = p => p.count !== null && (p.count <= 0 || low(p));
@@ -72,5 +72,5 @@ function oftenList(none) {
   if (!often.ok) return none('불러오지 못했어요. 매장재고 탭을 다시 눌러 주세요.');
   const l = often.list.map(o => [products.find(p => p.code === o.code), o.n]).filter(x => x[0]);
   if (!l.length) return none('아직 꺼낸 기록이 없어요.<br>약을 꺼내면 많이 쓴 순서로 여기에 보여요.');
-  return `<p class="sec">${esc(me().name)}님이 자주 쓰는 약</p><div class="list">${l.map(([p, n], i) => stockRow(p, `${i + 1}위 · 최근 7개월 ${n}개`)).join('')}</div><p class="fine">${often.past ? '앱에서 꺼낸 개수에 앱을 쓰기 전 6월부터 11월까지 주문한 개수를 더했어요.' : '앱에서 꺼낸 개수로 정했어요.'} 판매품은 빠져요.</p>`;
+  return `<p class="sec">${esc(me().name)}님이 자주 쓰는 약</p><div class="list">${l.map(([p, n], i) => stockRow(p, `${i + 1}위 · 최근 7개월 ${n}개`)).join('')}</div><p class="fine">${often.past ? '앱에서 꺼낸 개수에 앱을 쓰기 전 6월부터 11월까지 주문한 개수를 더했어요.' : '앱에서 꺼낸 개수로 정했어요.'} 판매품, 스타일링, 공용품은 빠져요.</p>`;
 }

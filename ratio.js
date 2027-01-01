@@ -58,7 +58,7 @@ function paintRatio(root) {
     ${names.length ? `<p class="sec">쌤별로 비교하기</p><div class="list">${names.map(p => { const v = moved(p.x.r, p.w?.r); return `<button class="row" data-w="${esc(p.id)}" ${p.id === raWho ? 'aria-current="true"' : ''}>${face(p.id, ra.names[p.id])}<span class="l"><b>${esc(ra.names[p.id])}${p.id === ra.me ? ' <i>나</i>' : ''}</b><span class="rt thin">${p.x.r > 0 ? `<i style="width:${p.x.r / max * 100}%"></i>` : ''}</span></span><strong>${p.x.r == null ? '-' : pct(p.x.r)}${chip(v)}</strong></button>`; }).join('')}</div><p class="fine" style="padding:0 4px">시술 매출 가운데 약값이 몇 %인지예요. 누르면 그 쌤의 보고서가 열려요.${off.length ? ` <span class="amber">${off.map(p => esc(ra.names[p.id])).join(', ')}: 앱 직원과 이어지지 않아 약값을 0원으로 계산했어요.</span>` : ''}</p>` : ''}
     ${miss.length ? `<p class="sec">매출 엑셀에 없는 이름</p><div class="list">${miss.map(x => `<div class="row"><span class="l"><b>${esc(x.name)}</b></span><strong>약값 ${won(x.c)}</strong></div>`).join('')}</div><p class="fine" style="padding:0 4px">매출이 없어서 위 계산에 넣지 않았어요.</p>` : ''}
     ${up}
-    <p class="fine">약값은 쌤 이름으로 꺼낸 약의 입고가예요. 염색에는 염모제, 조정색, 탈색제, 산화제를, 펌에는 펌제를, 케어에는 케어·기타 제품을 넣었어요. 전체에는 커트 같은 다른 시술 매출도 들어가요. 매장 사용과 판매품은 빠져요.${mo.past ? ' 앱을 쓰기 전 달은 주문한 약값으로 계산해서 실제 쓴 양과 다를 수 있어요.' : ''}</p>`;
+    <p class="fine">약값은 쌤 이름으로 꺼낸 약의 입고가예요. 염색에는 염모제, 조정색, 탈색제, 산화제를, 펌에는 펌제를, 케어에는 케어·기타 제품을 넣었어요. 전체에는 커트 같은 다른 시술 매출도 들어가요. 매장 사용, 판매품, 스타일링, 공용품은 빠져요.${mo.past ? ' 앱을 쓰기 전 달은 주문한 약값으로 계산해서 실제 쓴 양과 다를 수 있어요.' : ''}</p>`;
   const again = () => { const y = scrollY; paintRatio(root); scrollTo(0, y); };
   $$(root + ' [data-m]').forEach(b => b.onclick = () => { raMonth = b.dataset.m; again(); });
   $$(root + ' [data-c]').forEach(b => b.onclick = () => { raCat = b.dataset.c; again(); });

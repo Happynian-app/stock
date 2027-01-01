@@ -107,7 +107,7 @@ async function enter(name, t) {
 
 /* ---------- 홈 ---------- */
 const groupOuts = list => { const m = new Map(); list.forEach(o => { if (!m.has(o.id)) m.set(o.id, []); m.get(o.id).push(o); }); return [...m.values()]; };
-const cost = o => o.kind === '구매' ? (o.price ?? products.find(p => p.code === o.code)?.price ?? null) : 0;
+const cost = o => charged(o) ? (o.price ?? products.find(p => p.code === o.code)?.price ?? null) : 0;
 const itemsText = l => l.map(o => `${nameOf(o.code)} ${o.n}개`).join(', ');
 const sumText = l => l.some(o => cost(o) === null) ? '가격 확인 중' : won(l.reduce((s, o) => s + cost(o) * o.n, 0));
 const myBill = w => data.bills.find(b => b.week === w && b.staff === me().id);
@@ -120,7 +120,7 @@ function drawHome() {
     <button class="take" id="take">${ICON_SCAN}<span><b>꺼내기</b><em>박스 바코드를 찍어요</em></span></button>
     ${issues.map((x, i) => `<div class="card bad"><b>저장 안 됨</b><p class="sub">${esc(issueText(x))}</p><button class="link" data-issue="${i}">확인했어요</button></div>`).join('')}
     ${late.map(x => `<button class="card row2" data-mine><span><b>${weekName(x.week)} 입금 전이에요</b><em>${weekSpan(x.week)}</em></span><strong class="red">${won(x.sum - x.paid)}</strong></button>`).join('')}
-    ${ask.map(l => `<div class="card"><b>${esc(l[0].takerName)}님이 대신 꺼냈어요</b><p class="sub">${esc(itemsText(l))}<br>${l[0].kind === '구매' ? sumText(l) : '미리 주문한 제품이라 0원'}</p>
+    ${ask.map(l => `<div class="card"><b>${esc(l[0].takerName)}님이 대신 꺼냈어요</b><p class="sub">${esc(itemsText(l))}<br>${charged(l[0]) ? (l[0].kind === '내수' ? '내수 · ' : '') + sumText(l) : '미리 주문한 제품이라 0원'}</p>
       <div class="two"><button class="big soft" data-no="${esc(l[0].id)}">아니에요</button><button class="big" data-yes="${esc(l[0].id)}">맞아요</button></div><p class="fine">답하지 않으면 오늘이 지나고 확정돼요.</p></div>`).join('')}
     <button class="card due" data-mine><span class="sub">이번 주 낼 금액</span><strong class="num">${won(b ? b.sum : 0)}</strong>
       <span class="sub">${b && b.noPrice ? `가격 확인 중인 제품 ${b.noPrice}개는 빠져 있어요. ` : ''}${md(addDays(data.week, 7))} 월요일에 입금해요</span></button>
@@ -150,14 +150,14 @@ function issueText(x) {
 const who = o => o.order ? '개인 주문 도착' : o.kind === '매장' ? '매장에서 사용' : o.user === o.taker ? '' : `${o.takerName}님이 ${o.userName}님 대신`;
 const tag = l => ({ 확인중: '확인 기다리는 중', 아니에요: '관리자 확인 중', 취소: '취소함' }[l[0].state] || '');
 function outRow(l) {
-  const o = l[0], bits = [o.at, who(o), o.kind === '주문분' ? '미리 주문한 제품' : '', tag(l)].filter(Boolean).join(' · ');
-  return `<button class="row out ${o.state === '취소' ? 'off' : ''}" data-out="${esc(o.id)}"><span class="l">${l.map(x => `<b>${esc(nameOf(x.code))} <i>${x.n}개</i></b>`).join('')}<em>${esc(bits)}</em></span><strong>${o.kind === '구매' ? sumText(l) : '0원'}</strong></button>`;
+  const o = l[0], bits = [o.at, who(o), o.kind === '주문분' ? '미리 주문한 제품' : o.kind === '판매' ? '고객 판매' : o.kind === '내수' ? '내수' : '', tag(l)].filter(Boolean).join(' · ');
+  return `<button class="row out ${o.state === '취소' ? 'off' : ''}" data-out="${esc(o.id)}"><span class="l">${l.map(x => `<b>${esc(nameOf(x.code))} <i>${x.n}개</i></b>`).join('')}<em>${esc(bits)}</em></span><strong>${charged(o) ? sumText(l) : '0원'}</strong></button>`;
 }
 function bindOut() { $$('[data-out]').forEach(b => b.onclick = () => showOut(b.dataset.out)); }
 function showOut(id) {
   const l = data.outs.filter(o => o.id === id), o = l[0];
   const paid = data.bills.some(b => b.week === o.week && b.staff === o.user && b.paid), can = o.state !== '취소' && !paid && !me().readonly && (me().admin || (o.taker === me().id && o.day === data.today));
-  openSheet(`<h2>${md(o.day)} ${esc(o.at)}</h2><p class="sub">${o.order ? `${esc(o.userName)}님 개인 주문이 도착한 거예요` : `꺼낸 사람 ${esc(o.takerName)} · 쓴 사람 ${esc(o.userName)}`}${tag(l) ? ' · ' + tag(l) : ''}</p>
+  openSheet(`<h2>${md(o.day)} ${esc(o.at)}</h2><p class="sub">${o.order ? `${esc(o.userName)}님 개인 주문이 도착한 거예요` : `꺼낸 사람 ${esc(o.takerName)} · ${o.kind === '판매' ? '판매한 사람' : '쓴 사람'} ${esc(o.userName)}${o.kind === '내수' ? ' · 내수' : ''}`}${tag(l) ? ' · ' + tag(l) : ''}</p>
     ${l.map(x => `<div class="row"><span class="l"><b>${esc(nameOf(x.code))}</b><em>${x.n}개</em></span><strong>${cost(x) === null ? '가격 확인 중' : won(cost(x) * x.n)}</strong></div>`).join('')}
     <div class="stack" style="margin-top:16px">${can ? '<button class="big warn" id="c">취소하고 수납장에 넣었어요</button>' : ''}<button class="big soft" id="x">닫기</button></div>`);
   $('#x').onclick = closeSheet;
@@ -228,36 +228,57 @@ function sureProduct(p, bc) {
   $('#ok').onclick = () => { closeSheet(true); addBasket(p, 1, bc); };
   $('#x').onclick = () => findProduct(bc);
 }
+/** 담은 것을 용도별로 나눠 저장한다. 공용품은 늘 매장, 판매 제품은 고객 판매인지 내수인지 고른다 */
 function askUser() {
-  let user = me().id;
+  const kindOf = b => products.find(p => p.code === b.code)?.kind, share = basket.filter(b => kindOf(b) === '공용품'), goods = basket.filter(b => GOODS.includes(kindOf(b))), drugs = basket.filter(b => !share.includes(b) && !goods.includes(b));
+  const count = l => l.reduce((s, b) => s + b.n, 0), sum = l => l.reduce((s, b) => s + (products.find(p => p.code === b.code)?.price || 0) * b.n, 0), only = !goods.length && !drugs.length;
+  let user = only ? 'STORE' : me().id, mode = only ? 'STORE' : 'me', use = '';
   const others = data.staff.filter(s => s.id !== me().id).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  openSheet(`<h2>누가 쓰나요?</h2><div class="pickuser" role="radiogroup" aria-label="쓰는 사람">
+  openSheet(only ? `<h2>매장 공용품이에요</h2><p class="sub">${count(share)}개를 매장 사용으로 기록해요. 내는 금액은 없어요.</p><p class="err" role="alert"></p><div class="stack"><button class="big" id="ok">꺼내기</button><button class="big soft" id="x">취소</button></div>`
+    : `<h2>${drugs.length ? '누가 쓰나요?' : '누구 이름으로 꺼내나요?'}</h2><div class="pickuser" role="radiogroup" aria-label="꺼내는 이름">
       <button role="radio" data-u="me">나 (${esc(me().name)})</button><button role="radio" data-u="other">다른 분 대신</button><button role="radio" data-u="STORE">매장에서 써요</button></div>
     <div class="chips" id="others" hidden>${others.map(s => `<button class="chip" data-s="${s.id}">${face(s.id, s.name)}${esc(s.name)}</button>`).join('')}</div>
-    <label class="check" id="ordw"><input type="checkbox" id="ord"><span>미리 주문해 둔 제품이에요 (0원)</span></label>
+    ${goods.length ? `<div id="usew"><p class="ask">${drugs.length ? `판매 제품 ${count(goods)}개는 ` : ''}어디에 쓰나요?</p><div class="seg"><button data-use="판매">고객에게 판매</button><button data-use="내수">내수 (직접 사용)</button></div></div>` : ''}
+    ${drugs.length ? '<label class="check" id="ordw"><input type="checkbox" id="ord"><span>미리 주문해 둔 약이에요 (0원)</span></label>' : ''}
     <p class="total"><span>낼 금액</span><strong id="tot"></strong></p><p class="sub" id="hint"></p><p class="err" role="alert"></p>
     <div class="stack"><button class="big" id="ok">꺼내기</button><button class="big soft" id="x">취소</button></div>`);
-  let mode = 'me';
+  const pre = () => !!$('#ord')?.checked;
   const paint = () => {
     $$('[data-u]').forEach(b => b.setAttribute('aria-checked', b.dataset.u === mode));
-    $('#others').hidden = mode !== 'other'; $('#ordw').hidden = mode === 'STORE';
+    $('#others').hidden = mode !== 'other'; for (const x of ['#ordw', '#usew']) if ($(x)) $(x).hidden = mode === 'STORE';
     $$('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === user));
-    $('#tot').textContent = won(mode === 'STORE' || $('#ord').checked ? 0 : basketSum());
-    const s = others.find(x => x.id === user);
-    $('#hint').textContent = mode === 'STORE' ? '교육이나 매장 시술용이에요. 매장 비용으로 남아요.' : mode === 'other' ? (s ? `${s.name}님에게 확인 요청이 가요.` : '쓰는 분을 골라 주세요.') : '꺼낸 약은 MY약장에도 들어가요.';
+    $$('[data-use]').forEach(b => b.setAttribute('aria-pressed', b.dataset.use === use));
+    const pay = mode === 'STORE' ? 0 : (pre() ? 0 : sum(drugs)) + (use === '내수' ? sum(goods) : 0), s = others.find(x => x.id === user);
+    $('#tot').textContent = won(pay);
+    const ask = drugs.length || use === '내수', say = [];
+    if (mode === 'STORE') say.push('교육이나 매장 시술용이에요. 매장 비용으로 남아요.');
+    else {
+      if (mode === 'other') say.push(!s ? '이름을 골라 주세요.' : ask ? `${s.name}님에게 확인 요청이 가요.` : '');
+      else if (drugs.length) say.push('꺼낸 약은 MY약장에도 들어가요.');
+      if (goods.length) say.push(use === '판매' ? '판매한 제품은 재고만 줄어요. 고객은 매장에 결제해요.' : use === '내수' ? '내수는 이번 주 낼 금액에 들어가요.' : '');
+      if (share.length) say.push(`공용품 ${count(share)}개는 매장 사용으로 기록해요.`);
+    }
+    $('#hint').textContent = say.filter(Boolean).join(' ');
     $('#sheet .err').textContent = '';
   };
   $$('[data-u]').forEach(b => b.onclick = () => { mode = b.dataset.u; user = mode === 'me' ? me().id : mode === 'STORE' ? 'STORE' : ''; paint(); });
   $$('[data-s]').forEach(b => b.onclick = () => { user = b.dataset.s; paint(); });
-  $('#ord').onchange = paint; $('#x').onclick = closeSheet; paint();
+  $$('[data-use]').forEach(b => b.onclick = () => { use = b.dataset.use; paint(); });
+  if ($('#ord')) $('#ord').onchange = paint;
+  $('#x').onclick = closeSheet; if (!only) paint();
   $('#ok').onclick = () => {
-    if (!user) { $('#sheet .err').textContent = '쓰는 분을 골라 주세요.'; return; }
-    const job = { action: 'take', id: newId(), items: basket.map(b => ({ code: b.code, n: b.n })), user, order: mode !== 'STORE' && $('#ord').checked }, n = basket.reduce((s, b) => s + b.n, 0);
-    const links = basket.flatMap(b => b.links.map(bc => ({ code: b.code, bc })));
-    push(job);
-    links.forEach((l, i) => push({ action: 'link', id: `${job.id}l${i}`, code: l.code, barcode: l.bc }));
+    const err = t => { const e = $('#sheet .err'); e.textContent = t; const s = $('#sheet'); s.scrollTop = s.scrollHeight; };   // 작은 폰에서는 아래에 가려 있다
+    if (!user) return err('이름을 골라 주세요.');
+    if (goods.length && mode !== 'STORE' && !use) return err('고객에게 판매한 것인지, 내수인지 골라 주세요.');
+    const n = count(basket), jobs = [], add = (l, o) => {
+      if (!l.length) return;
+      const job = { action: 'take', id: newId(), items: l.map(b => ({ code: b.code, n: b.n })), ...o }; jobs.push(job); push(job);
+      l.flatMap(b => b.links.map(bc => ({ code: b.code, bc }))).forEach((x, i) => push({ action: 'link', id: `${job.id}l${i}`, code: x.code, barcode: x.bc }));
+    };
+    if (mode === 'STORE') add(basket, { user, order: false });
+    else { add(drugs, { user, order: pre() }); add(goods, { user, order: false, use }); add(share, { user: 'STORE', order: false }); }
     basket = []; closeSheet(); history.back();
-    toast(`${n}개 꺼냈어요`, () => { push({ action: 'cancel', id: newId(), target: job.id }); redraw(); });
+    toast(`${n}개 꺼냈어요`, () => { jobs.forEach(j => push({ action: 'cancel', id: newId(), target: j.id })); redraw(); });
   };
 }
 
@@ -304,7 +325,7 @@ function drawAdmin() {
     ${item('todo', '확인할 것', joins().length ? `${joins().length}명이 가입을 신청했어요` : asks().length ? '묶음 요청이 왔어요' : '새 바코드, 이의, 가격, 안 맞는 재고', t ? `${t}건` : '없음', t ? 'red' : '')}
     ${item('bills', '정산', late.length ? `지난 주 입금 전 ${late.length}건` : '입금 확인과 사람별 금액', late.length ? won(late.reduce((s, b) => s + b.sum - b.paid, 0)) : '', 'red')}
     ${item('report', '월간 리포트', '약값 비율, 약 사용, 금액', '')}
-    ${item('shopuse', '매장 사용 내역', '매장이 쓴 약, 꺼낸 사람과 날짜', '')}
+    ${item('shopuse', '매장 사용 내역', '매장이 쓴 약과 공용품, 꺼낸 사람과 날짜', '')}
     ${data.orders ? item('inbound', '주문과 입고', newWishes().length ? `개인 주문 신청 ${newWishes().length}건` : shortN ? `덜 온 제품 ${shortN}개` : '부족한 제품 주문, 택배 확인', waitN ? `${waitN}개 대기` : '') : ''}</div><p class="sec">매장 관리</p><div class="list">
     ${me().readonly ? '' : item('check', '재고 체크', '바코드 등록과 개수 세기', `${done} / ${must.length}`)}
     ${item('prices', '입고가', '우리 매장이 사 오는 가격', free ? `빈 곳 ${free}개` : '')}

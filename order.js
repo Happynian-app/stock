@@ -103,7 +103,7 @@ function pickWish(w) {
 /** 목록에 없는 약을 새로 넣고 신청과 잇는다. 같은 제품이 둘이 되지 않게 비슷한 것을 먼저 보여 준다 */
 function newProduct(w) {
   let kind = '염모제', sureNew = '';
-  openSheet(`<h2>새 제품 넣기</h2><p class="sub">신청한 이름: ${esc(w.raw)}</p><form><div class="chips">${['염모제', '펌제', '산화제', '탈색제', '케어·기타', '판매품'].map(k => `<button type="button" class="chip" data-kd="${k}">${k}</button>`).join('')}</div>
+  openSheet(`<h2>새 제품 넣기</h2><p class="sub">신청한 이름: ${esc(w.raw)}</p><form><div class="chips">${['염모제', '펌제', '산화제', '탈색제', '케어·기타', '스타일링', '판매품', '공용품'].map(k => `<button type="button" class="chip" data-kd="${k}">${k}</button>`).join('')}</div>
     <label class="f" style="margin-top:16px">브랜드<input id="br" maxlength="20" autocomplete="off" placeholder="예: 밀본"></label><label class="f">제품명이나 호수 (브랜드 빼고)<input id="nm" maxlength="40" autocomplete="off" value="${esc(w.raw)}"></label><label class="f">우리 매장 입고가 (원, 모르면 비워 두기)<input id="pr" inputmode="numeric" maxlength="8" autocomplete="off"></label>
     <div id="res"></div><p class="err" role="alert"></p><div class="stack"><button class="big">넣고 같이 주문하기</button><button type="button" class="big soft" id="x">닫기</button></div></form>`);
   const paint = () => $$('[data-kd]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kd === kind));
@@ -120,8 +120,8 @@ function newProduct(w) {
       return $$('#res [data-code]').forEach(b => b.onclick = () => setWish(w, b.dataset.code));
     }
     // 이름에 브랜드가 안 보이는 종류는 이름 앞에 브랜드를 붙인다
-    const name = ['염모제', '산화제', '판매품'].includes(kind) || nm.startsWith(brand) ? nm : `${brand} ${nm}`;
-    const r = await act({ action: 'add', kind, brand, line: kind === '염모제' ? '' : kind === '판매품' ? '기타' : kind, name }, btn); if (!r.ok) return;
+    const name = ['염모제', '산화제', '공용품', ...GOODS].includes(kind) || nm.startsWith(brand) ? nm : `${brand} ${nm}`;
+    const r = await act({ action: 'add', kind, brand, line: kind === '염모제' ? '' : GOODS.includes(kind) ? '기타' : kind, name }, btn); if (!r.ok) return;
     if (pr) await act({ action: 'priceSet', items: [{ code: r.code, price: Number(pr) }] }, btn);
     await setWish(w, r.code, btn);
   };
