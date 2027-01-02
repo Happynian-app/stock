@@ -44,7 +44,7 @@ function redraw() {
   if (screen === 'scan') drawChips(); else if (screen === 'take') drawBasket(); else if (screen === 'recv') drawRows(); else if (screen === 'ownscan') drawOwnBasket();
   else if ($('#sheet').hidden && document.activeElement?.tagName !== 'INPUT') render();
 }
-function go(s) { if (s === 'bases') PARENT.bases = screen === 'report' ? 'report' : 'admin'; if (s === 'report' || s === 'myrep') { rep = ra = st = null; repMonth = repJob = raMonth = stQ = ''; repTab = 'ratio'; raWho = s === 'myrep' ? me().id : 'ALL'; raCat = '전체'; } if (!isTab(s)) history.pushState({ s }, ''); screen = s; closeSheet(); render(); scrollTo(0, 0); }
+function go(s) { if (s === 'bases') PARENT.bases = screen === 'report' ? 'report' : 'admin'; if (s === 'report' || s === 'myrep') { demo = false; rep = ra = st = null; repMonth = repJob = raMonth = stQ = ''; repTab = 'ratio'; raWho = s === 'myrep' ? me().id : 'ALL'; raCat = '전체'; } if (!isTab(s)) history.pushState({ s }, ''); screen = s; closeSheet(); render(); scrollTo(0, 0); }
 addEventListener('popstate', () => { if (peek && isTab(screen)) return leavePeek(); if (view && isTab(screen)) return leaveStore(); if (PARENT[screen]) { stopCam(); screen = PARENT[screen]; closeSheet(); render(); scrollTo(0, 0); } });
 const top_ = t => `<div class="top"><h2>${esc(t)}</h2><button class="sync" id="sync"></button></div>`;
 const subTop = t => `<div class="top"><button class="back" aria-label="뒤로">${ICON_BACK}</button><h2 style="flex:1">${esc(t)}</h2><button class="sync" id="sync"></button></div>`;

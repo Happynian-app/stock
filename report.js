@@ -2,7 +2,7 @@
 /* 월간 리포트: 한 달 약제비, 사람별 사용액, 많이 쓴 제품, 안 나가는 제품, 재고 금액 */
 let repTab = 'ratio';   // 약값 비율, 약 사용(관리자), 금액
 let rep = null, repMonth = '', repJob = '';   // repJob: 디자이너나 파트너만 볼 때
-const repKey = m => `${data.shop}|${m}|${screen === 'myrep' ? 'mine' : 'all'}`;   // myrep은 본인 것만, 나머지는 매장 전체
+const repKey = m => `${data.shop}|${m}|${screen === 'myrep' ? 'mine' : 'all'}` + (demoOn() ? '|demo' : '');   // myrep은 본인 것만, 나머지는 매장 전체
 const addMonth = (m, n) => { const [y, x] = m.split('-').map(Number); return new Date(Date.UTC(y, x - 1 + n, 1)).toISOString().slice(0, 7); };
 const monthName = m => `${m.slice(0, 4) === data.today.slice(0, 4) ? '' : m.slice(0, 4) + '년 '}${Number(m.slice(5))}월`;
 const money = l => l.reduce((s, o) => s + (o.price ?? 0) * o.n, 0);
@@ -27,7 +27,7 @@ function bindSorts(r) {
   });
 }
 async function loadReport() {
-  const m = repMonth, k = repKey(m), r = await call(screen === 'myrep' ? { action: 'myReport', month: m, ...(peek && { as: peek }) } : { action: 'report', month: m, ...(view && { view }) });
+  const m = repMonth, k = repKey(m), r = demoOn() ? demoCall('report', m) : await call(screen === 'myrep' ? { action: 'myReport', month: m, ...(peek && { as: peek }) } : { action: 'report', month: m, ...(view && { view }) });
   if (k !== repKey(repMonth)) return;   // 받는 사이에 달이나 매장을 바꿨다
   if (r.ok) rep = { ...r, key: k };
   return r;
@@ -36,16 +36,16 @@ function drawReport() {
   const at = screen, mine = at === 'myrep';
   if (at !== 'shopuse') {
     const tabs = [['ratio', '약값 비율'], ...(mine ? [] : [['use', '약 사용']]), ['money', mine ? '내 기록' : '금액']];
-    $('#app').innerHTML = subTop(mine ? '내 월 보고서' : '월간 리포트') + `<div class="seg ${mine ? '' : 'three'}" style="margin:8px 0 0">${tabs.map(([k, t]) => `<button data-tab-r="${k}" aria-pressed="${k === repTab}">${t}</button>`).join('')}</div><div id="rep"></div>`;
-    bindTop();
+    $('#app').innerHTML = subTop(mine ? '내 월 보고서' : '월간 리포트') + demoBar() + `<div class="seg ${mine ? '' : 'three'}" style="margin:8px 0 0">${tabs.map(([k, t]) => `<button data-tab-r="${k}" aria-pressed="${k === repTab}">${t}</button>`).join('')}</div><div id="rep"></div>`;
+    bindTop(); bindDemo();
     $$('[data-tab-r]').forEach(b => b.onclick = () => { repTab = b.dataset.tabR; render(); scrollTo(0, 0); });
     if (repTab === 'ratio') return drawRatio('#rep');
     if (repTab === 'use' && !mine) return drawStats();
   } else { $('#app').innerHTML = subTop('매장 사용 내역') + '<div id="rep"></div>'; bindTop(); }
-  const now = data.today.slice(0, 7);
+  const now = repToday().slice(0, 7);
   if (!repMonth || repMonth > now) repMonth = now;
   const r = rep?.key === repKey(repMonth) ? rep : null, first = rep?.key.startsWith(data.shop + '|') ? rep.first : repMonth;
-  $('#rep').insertAdjacentHTML('beforebegin', `<div class="weeknav"><button id="prev" aria-label="이전 달" ${repMonth <= first ? 'disabled' : ''}>${ICON_BACK}</button><span><b>${monthName(repMonth)}</b><em>${repMonth === now ? '오늘까지' : '한 달 전체'}</em></span><button id="nxt" class="flip" aria-label="다음 달" ${repMonth >= now ? 'disabled' : ''}>${ICON_BACK}</button></div>`);
+  $('#rep').insertAdjacentHTML('beforebegin', `<div class="weeknav"><button id="prev" aria-label="이전 달" ${repMonth <= first ? 'disabled' : ''}>${ICON_BACK}</button><span><b>${monthName(repMonth)}</b><em>${repMonth === now && !demoOn() ? '오늘까지' : '한 달 전체'}</em></span><button id="nxt" class="flip" aria-label="다음 달" ${repMonth >= now ? 'disabled' : ''}>${ICON_BACK}</button></div>`);
   const move = n => { repMonth = addMonth(repMonth, n); render(); };
   $('#prev').onclick = () => move(-1); $('#nxt').onclick = () => move(1);
   if (r) return (mine ? paintMine : at === 'shopuse' ? paintShop : paintReport)(r);
@@ -105,7 +105,7 @@ function paintReport(r) {
     <p class="sec">많이 쓴 제품</p>${goods.length ? `<div class="list">${goods.slice(0, 5).map((g, i) => goodRow(g, i)).join('')}</div>${goods.length > 5 ? `<button class="big soft" id="more" style="margin-top:10px">${goods.length}개 모두 보기</button>` : ''}` : '<p class="sub">꺼낸 제품이 없어요.</p>'}
     <p class="sec">지금 재고</p><div class="list">
       ${line('재고 총금액', `남은 ${r.stock.n}개${miss(r.stock.noPrice)}`, won(r.stock.sum))}
-      ${r.idle.length ? line('60일 넘게 안 나간 제품', `${r.idle.length}가지 · ${pieces(r.idle)}개${miss(blank(r.idle))}`, won(idleSum), 'idle') : line('60일 넘게 안 나간 제품', r.since && r.since < addDays(data.today, -60) ? '모두 최근에 나갔어요' : r.since ? `${md(addDays(r.since, 61))}부터 볼 수 있어요` : '재고를 세면 볼 수 있어요', '없음')}</div>
+      ${r.idle.length ? line('60일 넘게 안 나간 제품', `${r.idle.length}가지 · ${pieces(r.idle)}개${miss(blank(r.idle))}`, won(idleSum), 'idle') : line('60일 넘게 안 나간 제품', r.since && r.since < addDays(repToday(), -60) ? '모두 최근에 나갔어요' : r.since ? `${md(addDays(r.since, 61))}부터 볼 수 있어요` : '재고를 세면 볼 수 있어요', '없음')}</div>
     <p class="fine">꺼낸 개수에 꺼낸 날의 입고가를 곱한 금액이에요. 시술에 실제로 쓴 양은 알 수 없어요. 취소한 것과 “아니에요”라고 답한 것은 빠져요.</p>`;
   const list = (t, d, rows) => { openSheet(`<h2>${t}</h2><p class="sub">${d}</p>${rows || '<p class="sub">기록이 없어요.</p>'}<button class="big soft" id="x" style="margin-top:16px">닫기</button>`); $('#x').onclick = closeSheet; };
   const outLine = who => o => `<div class="row"><span class="l"><b>${esc(nameOf(o.code))} <i>${o.n}개</i></b><em>${md(o.day)}${who && o.user !== 'STORE' ? ` · ${esc(o.name)}` : ''}${o.user === 'STORE' ? ` · ${esc(o.taker)}님이 꺼냄` : ''}${!who && o.kind === '주문분' ? ' · 미리 주문한 제품' : ''}${!who && o.kind === '내수' ? ' · 내수' : ''}</em></span><strong>${o.price === null ? '가격 없음' : won(o.price * o.n)}</strong></div>`;

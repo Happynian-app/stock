@@ -2,9 +2,9 @@
 /* 약값 비율: 시술로 번 돈에서 약값이 얼마인지. 염색, 펌, 케어로 나누고 지난달, 다른 쌤과 비교한다 */
 let ra = null, raWho = 'ALL', raMonth = '', raCat = '전체';
 const RCATS = ['염색', '펌', '케어'], RDOT = { 염색: 'k-dye', 펌: 'k-perm', 케어: 'k-care' }, RDRUG = { 염색: '염색약', 펌: '펌제', 케어: '케어 약' };
-const raKey = () => `${data.shop}|${me().id}`;
+const raKey = () => `${data.shop}|${me().id}` + (demoOn() ? '|demo' : '');
 async function loadRatio() {
-  const k = raKey(), r = await call({ action: 'ratio', ...(view && { view }), ...(peek && { as: peek }) });
+  const k = raKey(), r = demoOn() ? demoCall('ratio') : await call({ action: 'ratio', ...(view && { view }), ...(peek && { as: peek }) });
   if (!data || k !== raKey()) return;
   if (r.ok) ra = { ...r, by: new Map(r.rows.map(x => [`${x.p}|${x.m}|${x.cat}`, x])), key: k };
   return r;
@@ -33,7 +33,7 @@ function drawRatio(root) {
   loadRatio().then(r => { if (!r || !$(root)) return; if (r.ok) paintRatio(root); else say(MSG[r.error] || MSG.SERVER); }).catch(() => say('연결하지 못했어요. 위의 상태를 눌러 다시 해 주세요.'));
 }
 function paintRatio(root) {
-  const boss = ra.admin && !me().readonly, up = boss ? `<button class="big ${ra.months.length ? 'soft' : ''}" id="up" style="margin-top:14px">매출 엑셀 올리기</button>` : '', bindUp = () => { if ($('#up')) $('#up').onclick = () => { sale = null; go('sales'); }; };
+  const boss = ra.admin && !me().readonly && !demoOn(), up = boss ? `<button class="big ${ra.months.length ? 'soft' : ''}" id="up" style="margin-top:14px">매출 엑셀 올리기</button>` : '', bindUp = () => { if ($('#up')) $('#up').onclick = () => { sale = null; go('sales'); }; };
   if (!ra.months.length) { $(root).innerHTML = `<p class="sub empty">아직 올린 매출이 없어요.<br>${boss ? '쌤별 매출 엑셀을 올리면<br>약값이 몇 %인지 그래프로 보여 드려요.' : '관리자가 매출을 올리면 볼 수 있어요.'}</p>${up}`; bindUp(); return; }
   if (raWho !== 'ALL' && !ra.names[raWho]) raWho = 'ALL';
   const list = ra.months.slice(-8);
