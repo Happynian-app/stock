@@ -20,6 +20,7 @@ const urlShop = new URLSearchParams(location.search).get('shop');
 if (/^[a-z0-9-]{2,30}$/.test(urlShop || '')) store.set('shop', urlShop);
 const urlJoin = new URLSearchParams(location.search).get('join');
 if (/^[0-9a-f]{16}$/.test(urlJoin || '')) store.set('join', urlJoin);   // 초대 링크. 가입을 마치면 지운다
+const BRAND = '해피니언 재고';   // 화면과 안내 문구에 쓰는 앱 이름. 매장 이름은 따로 적는다
 const shop = () => store.get('shop', HOME);
 const shopName = () => data?.store || store.get('shopName', shop() === 'flagship' ? '플래그십' : '매장');
 let token = store.get('token', '');

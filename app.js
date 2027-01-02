@@ -62,7 +62,7 @@ const pw = (name, label, auto) => `<label class="f">${label}<input name="${name}
 function drawLogin(err = '') {
   screen = 'login';
   $('#app').className = '';
-  $('#app').innerHTML = `<form class="login"><h1>${esc(shopName())} 재고</h1><p class="sub">이름과 비밀번호를 넣어 주세요. 관리자에게 6자리 코드를 받았으면 그 코드를 넣어 주세요.</p>
+  $('#app').innerHTML = `<form class="login"><h1>${BRAND}</h1><p class="sub">${shopName() === '매장' ? '' : `매장: ${esc(shopName())}<br>`}이름과 비밀번호를 넣어 주세요. 관리자에게 6자리 코드를 받았으면 그 코드를 넣어 주세요.</p>
     <label class="f">이름<input name="who" autocomplete="username" maxlength="20" required value="${esc(store.get('name', ''))}"></label>
     ${pw('pass', '비밀번호 또는 첫 로그인 코드', 'current-password')}<p class="err" role="alert">${esc(err)}</p><div class="stack"><button class="big">로그인</button>${store.get('join', '') ? '<button type="button" class="big soft" id="tojoin">처음이에요, 가입 신청하기</button>' : ''}</div></form>`;
   if ($('#tojoin')) $('#tojoin').onclick = drawJoin;
