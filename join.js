@@ -17,7 +17,7 @@ async function drawJoin() {
     $('#have').onclick = () => drawLogin(); return;
   }
   store.set('shop', r.shop); store.set('shopName', r.store);
-  $('#app').innerHTML = `<form class="login join"><h1>${esc(r.store)}<br>재고 앱 가입</h1><p class="sub">신청하면 매장 관리자가 확인한 뒤 쓸 수 있어요.</p>${kakaoTip()}
+  $('#app').innerHTML = `<form class="login join"><h1>${BRAND}<br>앱 가입</h1><p class="sub">매장: ${esc(r.store)}<br>신청하면 매장 관리자가 확인한 뒤 쓸 수 있어요.</p>${kakaoTip()}
     <label class="f">이름<input name="who" autocomplete="username" maxlength="20" placeholder="매장에서 쓰는 이름" required></label>
     <p class="gap">어떤 일을 하세요?</p><div class="seg" role="group" aria-label="하는 일">${['디자이너', '파트너'].map(j => `<button type="button" data-job="${j}" aria-pressed="false">${j}</button>`).join('')}</div>
     ${pw('a', '비밀번호 (숫자 6자리)', 'new-password')}${pw('b', '비밀번호 한 번 더', 'new-password')}<p class="err" role="alert"></p>
@@ -103,7 +103,7 @@ function startOut() { if (store.get('joinKey', null)) drawWait(); else drawLandi
 
 /* ---------- 매장 관리자 ---------- */
 const joins = () => data.joins || [];
-const inviteText = () => `${data.store} 재고 앱 가입 링크예요.\n${joinUrl(data.shop, data.invite)}\n이름과 비밀번호를 정하고 신청하면 관리자가 승인해요.\n아이폰은 사파리, 안드로이드는 크롬으로 열어 주세요.`;
+const inviteText = () => `${BRAND} 앱 가입 링크예요.\n매장: ${data.store}\n${joinUrl(data.shop, data.invite)}\n이름과 비밀번호를 정하고 신청하면 관리자가 승인해요.\n아이폰은 사파리, 안드로이드는 크롬으로 열어 주세요.`;
 const inviteCard = () => data.invite ? `<div class="card"><b>초대 링크</b><p class="sub">매장 단톡방에 한 번만 보내면 돼요. 쌤이 직접 가입하고, 승인하면 쓸 수 있어요.</p><div class="two"><button class="big soft" id="qr">QR 보기</button><button class="big" id="inv">링크 보내기</button></div></div>` : '';
 function bindInvite() {
   if (!data.invite) return;

@@ -184,7 +184,7 @@ function showTops() {
   $$('#sheet [data-off]').forEach(b => b.onclick = () => sure(b, '정말 빼기', () => set(b.dataset.off, false, b)));
   $('#add').onclick = () => pickPerson('최고 관리자 추가', '모든 매장을 보고 고칠 수 있게 돼요.', p => !p.top, p => set(p.id, true), showTops);
 }
-const invite = (name, slug, who, code) => `${name} 재고 앱이에요.\n${location.origin}${location.pathname}${slug === HOME ? '' : `?shop=${slug}`}\n이름: ${who}\n첫 로그인 코드: ${code}\n아이폰은 사파리, 안드로이드는 크롬으로 열어 주세요.`;
+const invite = (name, slug, who, code) => `${BRAND} 앱이에요.\n매장: ${name}\n${location.origin}${location.pathname}${slug === HOME ? '' : `?shop=${slug}`}\n이름: ${who}\n첫 로그인 코드: ${code}\n아이폰은 사파리, 안드로이드는 크롬으로 열어 주세요.`;
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('복사했어요. 본인에게만 보내 주세요'); } catch { toast('복사하지 못했어요. 코드를 직접 알려 주세요'); } }
 function askStore() {
   openSheet(`<h2>매장 추가</h2><p class="sub">제품과 바코드는 그대로 같이 써요. 재고, 직원, 정산, 입고가는 매장마다 따로예요.</p><form>
